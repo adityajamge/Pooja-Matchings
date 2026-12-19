@@ -22,6 +22,6 @@ export default async function proxy(req: NextRequest) {
 // Everything except static files the browser needs before login (PWA manifest, icons, service worker).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|pwa-icon).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|logo.png).*)",
   ],
 };

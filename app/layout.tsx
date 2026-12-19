@@ -7,7 +7,13 @@ export const metadata: Metadata = {
   description: "Supplier bills – photos, paid and unpaid",
   applicationName: "Pooja Matchings",
   appleWebApp: { capable: true, title: "Pooja Matchings", statusBarStyle: "default" },
-  icons: { icon: "/pwa-icon/192", apple: "/pwa-icon/180" },
+  icons: {
+    icon: [
+      { url: "/icons/favicon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
+  },
   robots: { index: false, follow: false },
 };
 

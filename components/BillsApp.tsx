@@ -221,7 +221,10 @@ export default function BillsApp() {
     <div className="app">
       <header className={"hero" + (tab === "home" ? " tall" : "")}>
         <div className="brand">
-          {tab === "home" && <div className="logo">PM</div>}
+          {tab === "home" && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="logo" src="/logo.png" alt="Pooja Matchings" width={46} height={46} />
+          )}
           <div>
             <h1>{titles[tab]}</h1>
             {tab === "home" && <div className="sub">Supplier Bills</div>}
