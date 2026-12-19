@@ -9,11 +9,12 @@ type Props = {
   bills: Bill[];
   onOpen: (id: string) => void;
   onToggle: (b: Bill) => void;
+  onDelete: (b: Bill) => void;
   showUnpaid: () => void;
   showNoAmount: () => void;
 };
 
-export default function Home({ bills, onOpen, onToggle, showUnpaid, showNoAmount }: Props) {
+export default function Home({ bills, onOpen, onToggle, onDelete, showUnpaid, showNoAmount }: Props) {
   const unpaid = bills.filter((b) => b.status === "unpaid");
   const paid = bills.filter((b) => b.status === "paid");
   const toPay = unpaid.reduce((s, b) => s + (b.amount ?? 0), 0);
@@ -73,7 +74,7 @@ export default function Home({ bills, onOpen, onToggle, showUnpaid, showNoAmount
           </div>
           <div className="list">
             {oldestFirst.map((b) => (
-              <BillRow key={b.id} bill={b} onOpen={() => onOpen(b.id)} onToggle={() => onToggle(b)} />
+              <BillRow key={b.id} bill={b} onOpen={() => onOpen(b.id)} onToggle={() => onToggle(b)} onDelete={() => onDelete(b)} />
             ))}
           </div>
         </>

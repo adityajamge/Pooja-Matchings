@@ -10,6 +10,7 @@ import {
   ClockIcon,
   NoteIcon,
   PencilIcon,
+  PlusIcon,
   StoreIcon,
   TrashIcon,
   WalletIcon,
@@ -23,9 +24,10 @@ type Props = {
   onSave: (patch: BillPatch) => void;
   onToggle: () => void;
   onDelete: () => void;
+  onAddSupplier: (name: string) => Promise<boolean>;
 };
 
-export default function BillDetail({ bill, isNew, suppliers, onBack, onSave, onToggle, onDelete }: Props) {
+export default function BillDetail({ bill, isNew, suppliers, onBack, onSave, onToggle, onDelete, onAddSupplier }: Props) {
   const [editing, setEditing] = useState(isNew);
 
   function remove() {
@@ -58,6 +60,7 @@ export default function BillDetail({ bill, isNew, suppliers, onBack, onSave, onT
               bill={bill}
               isNew={isNew}
               suppliers={suppliers}
+              onAddSupplier={onAddSupplier}
               onCancel={() => (isNew ? onBack() : setEditing(false))}
               onSave={(patch) => {
                 if (isNew) onSave(patch);
@@ -125,21 +128,32 @@ function EditForm({
   bill,
   isNew,
   suppliers,
+  onAddSupplier,
   onCancel,
   onSave,
 }: {
   bill: Bill;
   isNew: boolean;
   suppliers: string[];
+  onAddSupplier: (name: string) => Promise<boolean>;
   onCancel: () => void;
   onSave: (patch: BillPatch) => void;
 }) {
   const [status, setStatus] = useState<BillStatus>(bill.status);
   const [supplier, setSupplier] = useState(bill.supplier ?? "");
+  const [typed, setTyped] = useState(""); // a new supplier name being typed
   const [amount, setAmount] = useState(bill.amount === null ? "" : String(bill.amount));
   const [billDate, setBillDate] = useState(bill.billDate);
   const [invoiceNo, setInvoiceNo] = useState(bill.invoiceNo ?? "");
   const [note, setNote] = useState(bill.note ?? "");
+
+  async function addTyped() {
+    const name = typed.trim();
+    if (name && (await onAddSupplier(name))) {
+      setSupplier(name);
+      setTyped("");
+    }
+  }
 
   function save() {
     const amt = amount.trim() === "" ? null : Number(amount.replace(/,/g, ""));
@@ -184,12 +198,24 @@ function EditForm({
             ))}
           </div>
         )}
-        <input
-          value={suppliers.includes(supplier) ? "" : supplier}
-          onChange={(e) => setSupplier(e.target.value)}
-          placeholder={suppliers.length ? "Or type a new supplier name" : "Type supplier name"}
-          aria-label="Supplier name"
-        />
+        <div className="add-sup tight">
+          <input
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addTyped();
+              }
+            }}
+            placeholder={suppliers.length ? "New supplier name" : "Type the supplier name"}
+            aria-label="New supplier name"
+          />
+          <button className="btn" onClick={addTyped} disabled={!typed.trim()}>
+            <PlusIcon size={18} />Add
+          </button>
+        </div>
+        {supplier && !suppliers.includes(supplier) && <div className="muted">Selected: {supplier}</div>}
 
         <div className="two">
           <div>

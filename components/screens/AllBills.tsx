@@ -12,9 +12,10 @@ type Props = {
   setFilter: (f: BillFilter) => void;
   onOpen: (id: string) => void;
   onToggle: (b: Bill) => void;
+  onDelete: (b: Bill) => void;
 };
 
-export default function AllBills({ bills, suppliers, filter, setFilter, onOpen, onToggle }: Props) {
+export default function AllBills({ bills, suppliers, filter, setFilter, onOpen, onToggle, onDelete }: Props) {
   const shown = applyFilter(bills, filter);
   const count = (s: StatusFilter) => applyFilter(bills, { ...filter, status: s, q: "" }).length;
   const pill = (s: StatusFilter, label: string) => (
@@ -66,7 +67,7 @@ export default function AllBills({ bills, suppliers, filter, setFilter, onOpen, 
       ) : (
         <div className="list">
           {shown.map((b) => (
-            <BillRow key={b.id} bill={b} onOpen={() => onOpen(b.id)} onToggle={() => onToggle(b)} />
+            <BillRow key={b.id} bill={b} onOpen={() => onOpen(b.id)} onToggle={() => onToggle(b)} onDelete={() => onDelete(b)} />
           ))}
         </div>
       )}

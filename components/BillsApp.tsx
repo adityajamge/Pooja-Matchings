@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Bill, BillPatch } from "@/lib/types";
-import { localToday } from "@/lib/format";
+import { inr, localToday } from "@/lib/format";
 import { EMPTY_FILTER, type BillFilter } from "@/lib/filter";
 import { compressImage, uploadImage } from "@/lib/client-upload";
 import BillDetail from "./BillDetail";
@@ -158,11 +158,16 @@ export default function BillsApp() {
     try {
       await api(`/api/bills/${id}`, { method: "DELETE" });
       setBills((cur) => cur && cur.filter((b) => b.id !== id));
-      closeDetail();
+      if (detail?.id === id) closeDetail();
       setToast({ msg: "Bill deleted" });
     } catch (e) {
       setToast({ msg: "Not deleted: " + (e as Error).message });
     }
+  }
+
+  function confirmDelete(b: Bill) {
+    const what = [b.supplier, b.invoiceNo && `Bill ${b.invoiceNo}`, b.amount !== null && inr(b.amount)].filter(Boolean).join(", ");
+    if (confirm(`Delete this bill${what ? ` (${what})` : ""} and its photo?\n\nThis cannot be undone.`)) deleteBill(b.id);
   }
 
   /* ---------- suppliers ---------- */
@@ -259,6 +264,7 @@ export default function BillsApp() {
           bills={all}
           onOpen={(id) => openDetail(id)}
           onToggle={toggleStatus}
+          onDelete={confirmDelete}
           showUnpaid={() => goBills({ status: "unpaid" })}
           showNoAmount={() => goBills({ status: "noamount" })}
         />
@@ -271,6 +277,7 @@ export default function BillsApp() {
           setFilter={setFilter}
           onOpen={(id) => openDetail(id)}
           onToggle={toggleStatus}
+          onDelete={confirmDelete}
         />
       )}
       {bills !== null && tab === "suppliers" && (
@@ -324,6 +331,7 @@ export default function BillsApp() {
           suppliers={suppliers}
           onBack={closeDetail}
           onToggle={() => toggleStatus(detailBill)}
+          onAddSupplier={addSupplier}
           onSave={(patch) => {
             if (Object.keys(patch).length) patchBill(detailBill.id, patch);
             if (detail.isNew) closeDetail();

@@ -2,7 +2,7 @@
 
 import type { Bill } from "@/lib/types";
 import { fmtDate, inr } from "@/lib/format";
-import { CheckCircleIcon, ClockIcon, CheckIcon } from "./icons";
+import { CheckCircleIcon, ClockIcon, CheckIcon, TrashIcon } from "./icons";
 
 export function StatusBadge({ status }: { status: Bill["status"] }) {
   return status === "paid" ? (
@@ -12,9 +12,9 @@ export function StatusBadge({ status }: { status: Bill["status"] }) {
   );
 }
 
-type Props = { bill: Bill; onOpen: () => void; onToggle: () => void };
+type Props = { bill: Bill; onOpen: () => void; onToggle: () => void; onDelete: () => void };
 
-export default function BillRow({ bill: b, onOpen, onToggle }: Props) {
+export default function BillRow({ bill: b, onOpen, onToggle, onDelete }: Props) {
   return (
     <div className="row">
       <button className="row-main" onClick={onOpen}>
@@ -34,14 +34,19 @@ export default function BillRow({ bill: b, onOpen, onToggle }: Props) {
           <StatusBadge status={b.status} />
         </span>
       </button>
-      <button
-        className={"tick " + b.status}
-        onClick={onToggle}
-        aria-label={b.status === "paid" ? "Mark as unpaid" : "Mark as paid"}
-        title={b.status === "paid" ? "Mark as unpaid" : "Mark as paid"}
-      >
-        <CheckCircleIcon size={30} />
-      </button>
+      <div className="row-actions">
+        <button
+          className={"tick " + b.status}
+          onClick={onToggle}
+          aria-label={b.status === "paid" ? "Mark as unpaid" : "Mark as paid"}
+          title={b.status === "paid" ? "Mark as unpaid" : "Mark as paid"}
+        >
+          <CheckCircleIcon size={30} />
+        </button>
+        <button className="trash" onClick={onDelete} aria-label="Delete bill" title="Delete bill">
+          <TrashIcon size={19} />
+        </button>
+      </div>
     </div>
   );
 }

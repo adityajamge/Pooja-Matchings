@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Bill } from "@/lib/types";
 import { inr } from "@/lib/format";
-import { ChevronRightIcon, PencilIcon, PlusIcon, StoreIcon } from "../icons";
+import { PencilIcon, PlusIcon, StoreIcon } from "../icons";
 
 type Props = {
   bills: Bill[];
@@ -52,7 +52,7 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
               <div className="sup-row" key={s}>
                 <button className="sup-main" onClick={() => onPick(s)}>
                   <span className="sup-ico"><StoreIcon size={24} /></span>
-                  <span style={{ minWidth: 0 }}>
+                  <span className="sup-info">
                     <span className="sup-name">{s}</span>
                     <span className="muted">
                       {mine.length} {mine.length === 1 ? "bill" : "bills"} · {open.length} unpaid
@@ -66,7 +66,6 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
                     )}
                     <small className="muted">to pay</small>
                   </span>
-                  <ChevronRightIcon size={18} />
                 </button>
                 <button
                   className="edit-btn"
