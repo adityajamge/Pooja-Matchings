@@ -1,13 +1,5 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 
-const STARTER_SUPPLIERS = [
-  "Mehta Textiles",
-  "Ganpati Fabrics",
-  "Navdeep Textiles",
-  "Keshar Fashion",
-  "New Om Sai Garments",
-];
-
 export type Row = Record<string, unknown>;
 type Sql = NeonQueryFunction<false, false>;
 
@@ -30,13 +22,6 @@ async function init(sql: Sql) {
     note text,
     created_at timestamptz not null default now()
   )`);
-  // Only on a brand-new database: give the shop its usual suppliers as one-tap buttons.
-  await sql.query(
-    `insert into suppliers (name)
-     select unnest($1::text[])
-     where not exists (select 1 from suppliers)`,
-    [STARTER_SUPPLIERS],
-  );
 }
 
 /** Runs one parameterised SQL statement on Neon (creating the tables the first time). */

@@ -3,11 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Bill, BillPatch } from "@/lib/types";
-import { fmtDate, inr, localToday } from "@/lib/format";
+import { localToday } from "@/lib/format";
+import { EMPTY_FILTER, type BillFilter } from "@/lib/filter";
 import { compressImage, uploadImage } from "@/lib/client-upload";
-import BillSheet from "./BillSheet";
+import BillDetail from "./BillDetail";
+import Home from "./screens/Home";
+import AllBills from "./screens/AllBills";
+import Suppliers from "./screens/Suppliers";
+import { BillsIcon, CameraIcon, HomeIcon, ImageIcon, LogoutIcon, StoreIcon } from "./icons";
 
-type Tab = "unpaid" | "paid" | "all" | "noamount";
+type Tab = "home" | "suppliers" | "bills";
 type Toast = { msg: string; undo?: () => void };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -23,21 +28,27 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return json as T;
 }
 
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
 export default function BillsApp() {
   const router = useRouter();
+  const [tab, setTab] = useState<Tab>("home");
   const [bills, setBills] = useState<Bill[] | null>(null);
   const [suppliers, setSuppliers] = useState<string[]>([]);
-  const [tab, setTab] = useState<Tab>("unpaid");
-  const [supFilter, setSupFilter] = useState("");
-  const [sheet, setSheet] = useState<{ id: string; isNew: boolean } | null>(null);
+  const [filter, setFilter] = useState<BillFilter>(EMPTY_FILTER);
+  const [detail, setDetail] = useState<{ id: string; isNew: boolean } | null>(null);
   const [busy, setBusy] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState<Toast | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
 
-  const [reloadKey, setReloadKey] = useState(0);
-
+  /* ---------- loading ---------- */
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -60,34 +71,48 @@ export default function BillsApp() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.undo ? 6000 : 3000);
+    const t = setTimeout(() => setToast(null), toast.undo ? 6000 : 3500);
     return () => clearTimeout(t);
   }, [toast]);
 
+  /* ---------- the phone's Back button closes the bill screen instead of leaving the app ---------- */
+  useEffect(() => {
+    const onPop = () => setDetail(null);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  function openDetail(id: string, isNew = false) {
+    window.history.pushState({ pmDetail: true }, "");
+    setDetail({ id, isNew });
+  }
+  function closeDetail() {
+    if (window.history.state?.pmDetail) window.history.back();
+    else setDetail(null);
+  }
+
+  /* ---------- bills ---------- */
   const replaceBill = (b: Bill) => setBills((cur) => cur && cur.map((x) => (x.id === b.id ? b : x)));
+  const sortNames = (names: string[]) => [...names].sort((a, c) => a.localeCompare(c));
 
   async function patchBill(id: string, patch: BillPatch) {
     const before = bills?.find((b) => b.id === id);
     if (!before) return;
-    // Show the change instantly, then confirm with the server.
-    setBills((cur) =>
-      cur &&
-      cur.map((b) =>
-        b.id === id
-          ? {
-              ...b,
-              ...patch,
-              paidOn: patch.status ? (patch.status === "paid" ? (patch.paidOn ?? localToday()) : null) : b.paidOn,
-            }
-          : b,
-      ),
+    setBills(
+      (cur) =>
+        cur &&
+        cur.map((b) =>
+          b.id === id
+            ? { ...b, ...patch, paidOn: patch.status ? (patch.status === "paid" ? (patch.paidOn ?? localToday()) : null) : b.paidOn }
+            : b,
+        ),
     );
+    if (patch.supplier) {
+      const name = patch.supplier;
+      setSuppliers((cur) => (cur.includes(name) ? cur : sortNames([...cur, name])));
+    }
     try {
-      const { bill } = await api<{ bill: Bill }>(`/api/bills/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
+      const { bill } = await api<{ bill: Bill }>(`/api/bills/${id}`, json("PATCH", patch));
       replaceBill(bill);
     } catch (e) {
       replaceBill(before);
@@ -104,22 +129,17 @@ export default function BillsApp() {
     });
   }
 
-  async function addFiles(files: File[], openSheet: boolean) {
+  async function addFiles(files: File[], openAfter: boolean) {
     const created: Bill[] = [];
     try {
       for (let i = 0; i < files.length; i++) {
-        setBusy(files.length > 1 ? `Saving photo ${i + 1} of ${files.length}…` : "Saving photo…");
-        const blob = await compressImage(files[i]);
-        const imageId = await uploadImage(blob);
-        const { bill } = await api<{ bill: Bill }>("/api/bills", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageId, billDate: localToday() }),
-        });
+        setBusy(files.length > 1 ? `Saving photo ${i + 1} of ${files.length}` : "Saving photo");
+        const imageId = await uploadImage(await compressImage(files[i]));
+        const { bill } = await api<{ bill: Bill }>("/api/bills", json("POST", { imageId, billDate: localToday() }));
         created.push(bill);
         setBills((cur) => (cur ? [bill, ...cur] : [bill]));
       }
-      if (openSheet && created[0]) setSheet({ id: created[0].id, isNew: true });
+      if (openAfter && created[0]) openDetail(created[0].id, true);
       else if (created.length) setToast({ msg: `${created.length} bills saved as unpaid` });
     } catch (e) {
       setToast({ msg: `${created.length ? created.length + " saved, then " : ""}failed: ${(e as Error).message}` });
@@ -128,37 +148,57 @@ export default function BillsApp() {
     }
   }
 
-  function onPick(e: React.ChangeEvent<HTMLInputElement>, openSheet: boolean) {
+  function onPick(e: React.ChangeEvent<HTMLInputElement>, openAfter: boolean) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = ""; // allow choosing the same photo again
-    if (files.length) addFiles(files, openSheet);
-  }
-
-  async function addSupplier(name: string): Promise<string | null> {
-    const clean = name.trim();
-    if (!clean) return null;
-    try {
-      await api("/api/suppliers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: clean }),
-      });
-      setSuppliers((cur) => (cur.includes(clean) ? cur : [...cur, clean].sort()));
-      return clean;
-    } catch (e) {
-      setToast({ msg: (e as Error).message });
-      return null;
-    }
+    if (files.length) addFiles(files, openAfter);
   }
 
   async function deleteBill(id: string) {
-    setSheet(null);
     try {
       await api(`/api/bills/${id}`, { method: "DELETE" });
       setBills((cur) => cur && cur.filter((b) => b.id !== id));
+      closeDetail();
       setToast({ msg: "Bill deleted" });
     } catch (e) {
       setToast({ msg: "Not deleted: " + (e as Error).message });
+    }
+  }
+
+  /* ---------- suppliers ---------- */
+  async function addSupplier(name: string): Promise<boolean> {
+    const clean = name.trim();
+    if (!clean) return false;
+    try {
+      await api("/api/suppliers", json("POST", { name: clean }));
+      setSuppliers((cur) => (cur.includes(clean) ? cur : sortNames([...cur, clean])));
+      return true;
+    } catch (e) {
+      setToast({ msg: (e as Error).message });
+      return false;
+    }
+  }
+
+  async function renameSupplier(name: string, newName: string): Promise<boolean> {
+    try {
+      await api("/api/suppliers", json("PATCH", { name, newName }));
+      setSuppliers((cur) => sortNames(cur.map((s) => (s === name ? newName : s))));
+      setBills((cur) => cur && cur.map((b) => (b.supplier === name ? { ...b, supplier: newName } : b)));
+      return true;
+    } catch (e) {
+      setToast({ msg: (e as Error).message });
+      return false;
+    }
+  }
+
+  async function removeSupplier(name: string): Promise<boolean> {
+    try {
+      await api("/api/suppliers", json("DELETE", { name }));
+      setSuppliers((cur) => cur.filter((s) => s !== name));
+      return true;
+    } catch (e) {
+      setToast({ msg: (e as Error).message });
+      return false;
     }
   }
 
@@ -167,128 +207,125 @@ export default function BillsApp() {
     router.replace("/login");
   }
 
-  const all = bills ?? [];
-  const unpaid = all.filter((b) => b.status === "unpaid");
-  const unpaidKnown = unpaid.reduce((s, b) => s + (b.amount ?? 0), 0);
-  const unpaidNoAmt = unpaid.filter((b) => b.amount === null).length;
-  const noAmount = all.filter((b) => b.amount === null);
-  const paidCount = all.length - unpaid.length;
+  /* ---------- navigation helpers ---------- */
+  const goBills = (f: Partial<BillFilter>) => {
+    setFilter({ ...EMPTY_FILTER, ...f });
+    setTab("bills");
+  };
 
-  const shown = all.filter(
-    (b) =>
-      (tab === "all" ||
-        (tab === "unpaid" && b.status === "unpaid") ||
-        (tab === "paid" && b.status === "paid") ||
-        (tab === "noamount" && b.amount === null)) &&
-      (!supFilter || b.supplier === supFilter),
-  );
-  const sheetBill = sheet && all.find((b) => b.id === sheet.id);
+  const all = bills ?? [];
+  const detailBill = detail && all.find((b) => b.id === detail.id);
+  const titles: Record<Tab, string> = { home: "Pooja Matchings", suppliers: "Suppliers", bills: "All Bills" };
 
   return (
-    <>
-      <header className="top">
-        <div>
-          <h1>Pooja Matchings</h1>
-          <div className="sub">Supplier bills</div>
+    <div className="app">
+      <header className={"hero" + (tab === "home" ? " tall" : "")}>
+        <div className="brand">
+          {tab === "home" && <div className="logo">PM</div>}
+          <div>
+            <h1>{titles[tab]}</h1>
+            {tab === "home" && <div className="sub">Supplier Bills</div>}
+          </div>
         </div>
-        <button className="ghost light" onClick={logout}>Log out</button>
+        <button className="icon-btn" onClick={logout} aria-label="Log out" title="Log out">
+          <LogoutIcon size={20} />
+        </button>
       </header>
 
-      <main className="wrap">
-        {loadError && (
+      {loadError && (
+        <div className="pad">
           <div className="notice">
-            {loadError} <button className="link" onClick={() => { setLoadError(""); setReloadKey((k) => k + 1); }}>Try again</button>
+            {loadError}{" "}
+            <button
+              className="link"
+              onClick={() => {
+                setLoadError("");
+                setReloadKey((k) => k + 1);
+              }}
+            >
+              Try again
+            </button>
           </div>
-        )}
+        </div>
+      )}
 
-        <section className="summary">
-          <div>
-            <div className="big">{inr(unpaidKnown)}</div>
-            <div className="muted">
-              to pay · {unpaid.length} unpaid {unpaid.length === 1 ? "bill" : "bills"}
-              {unpaidNoAmt > 0 && ` (${unpaidNoAmt} without amount)`}
-            </div>
-          </div>
-          <div className="right">
-            <div className="mid">{paidCount}</div>
-            <div className="muted">paid</div>
-          </div>
-        </section>
+      {bills === null && !loadError && <div className="empty">Loading</div>}
 
-        <div className="tabs">
-          <button className={tab === "unpaid" ? "on" : ""} onClick={() => setTab("unpaid")}>Unpaid</button>
-          <button className={tab === "paid" ? "on" : ""} onClick={() => setTab("paid")}>Paid</button>
-          <button className={tab === "all" ? "on" : ""} onClick={() => setTab("all")}>All</button>
-          <button className={tab === "noamount" ? "on" : ""} onClick={() => setTab("noamount")}>
-            No amount{noAmount.length ? ` (${noAmount.length})` : ""}
+      {bills !== null && tab === "home" && (
+        <Home
+          bills={all}
+          onOpen={(id) => openDetail(id)}
+          onToggle={toggleStatus}
+          showUnpaid={() => goBills({ status: "unpaid" })}
+          showNoAmount={() => goBills({ status: "noamount" })}
+        />
+      )}
+      {bills !== null && tab === "bills" && (
+        <AllBills
+          bills={all}
+          suppliers={suppliers}
+          filter={filter}
+          setFilter={setFilter}
+          onOpen={(id) => openDetail(id)}
+          onToggle={toggleStatus}
+        />
+      )}
+      {bills !== null && tab === "suppliers" && (
+        <Suppliers
+          bills={all}
+          suppliers={suppliers}
+          onPick={(name) => goBills({ supplier: name })}
+          onAdd={addSupplier}
+          onRename={renameSupplier}
+          onRemove={removeSupplier}
+        />
+      )}
+
+      {tab !== "suppliers" && (
+        <div className="addbar">
+          <button className="add-main" onClick={() => cameraRef.current?.click()} disabled={!!busy}>
+            <CameraIcon size={24} />
+            Add Bill
+          </button>
+          <button className="add-gal" onClick={() => galleryRef.current?.click()} disabled={!!busy} aria-label="Add bills from gallery" title="Add from gallery">
+            <ImageIcon size={26} />
           </button>
         </div>
-
-        {suppliers.length > 0 && (
-          <select className="filter" value={supFilter} onChange={(e) => setSupFilter(e.target.value)}>
-            <option value="">All suppliers</option>
-            {suppliers.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        )}
-
-        {bills === null && !loadError && <div className="empty">Loading…</div>}
-        {bills !== null && shown.length === 0 && (
-          <div className="empty">
-            {tab === "unpaid" && all.length > 0 ? "🎉 No unpaid bills." : all.length === 0 ? "No bills yet. Tap “Add bill” and take a photo." : "Nothing here."}
-          </div>
-        )}
-
-        <div className="list">
-          {shown.map((b) => (
-            <article key={b.id} className={"card " + b.status}>
-              <button className="thumb" onClick={() => setSheet({ id: b.id, isNew: false })} aria-label="Open bill">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={b.thumbUrl} alt="" loading="lazy" />
-              </button>
-              <button className="info" onClick={() => setSheet({ id: b.id, isNew: false })}>
-                <span className={"sup" + (b.supplier ? "" : " dim")}>{b.supplier ?? "Supplier not set"}</span>
-                <span className="muted">{fmtDate(b.billDate)}{b.invoiceNo ? ` · #${b.invoiceNo}` : ""}</span>
-                <span className={"amt" + (b.amount === null ? " dim" : "")}>
-                  {b.amount === null ? "Amount not set" : inr(b.amount)}
-                </span>
-                {b.status === "paid" && b.paidOn && <span className="muted">Paid on {fmtDate(b.paidOn)}</span>}
-              </button>
-              <button className={"status " + b.status} onClick={() => toggleStatus(b)}>
-                {b.status === "paid" ? "Paid ✓" : "Mark paid"}
-              </button>
-            </article>
-          ))}
-        </div>
-      </main>
-
-      <div className="addbar">
-        <button className="fab" onClick={() => cameraRef.current?.click()} disabled={!!busy}>📷 Add bill</button>
-        <button className="gallery" onClick={() => galleryRef.current?.click()} disabled={!!busy}>🖼 From gallery</button>
-      </div>
+      )}
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPick(e, true)} />
       <input ref={galleryRef} type="file" accept="image/*" multiple hidden onChange={(e) => onPick(e, false)} />
 
+      <nav className="nav" aria-label="Main">
+        <button className={tab === "home" ? "on" : ""} onClick={() => setTab("home")}>
+          <HomeIcon size={24} />Home
+        </button>
+        <button className={tab === "suppliers" ? "on" : ""} onClick={() => setTab("suppliers")}>
+          <StoreIcon size={24} />Suppliers
+        </button>
+        <button className={tab === "bills" ? "on" : ""} onClick={() => goBills({})}>
+          <BillsIcon size={24} />All Bills
+        </button>
+      </nav>
+
       {busy && (
-        <div className="backdrop center">
+        <div className="backdrop">
           <div className="busy"><div className="spin" />{busy}</div>
         </div>
       )}
 
-      {sheet && sheetBill && (
-        <BillSheet
-          key={sheetBill.id}
-          bill={sheetBill}
-          isNew={sheet.isNew}
+      {detail && detailBill && (
+        <BillDetail
+          key={detailBill.id}
+          bill={detailBill}
+          isNew={detail.isNew}
           suppliers={suppliers}
-          onClose={() => setSheet(null)}
+          onBack={closeDetail}
+          onToggle={() => toggleStatus(detailBill)}
           onSave={(patch) => {
-            setSheet(null);
-            if (Object.keys(patch).length) patchBill(sheetBill.id, patch);
+            if (Object.keys(patch).length) patchBill(detailBill.id, patch);
+            if (detail.isNew) closeDetail();
           }}
-          onDelete={() => deleteBill(sheetBill.id)}
-          onAddSupplier={addSupplier}
+          onDelete={() => deleteBill(detailBill.id)}
         />
       )}
 
@@ -307,6 +344,6 @@ export default function BillsApp() {
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }

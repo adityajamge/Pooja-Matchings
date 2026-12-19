@@ -1,0 +1,47 @@
+"use client";
+
+import type { Bill } from "@/lib/types";
+import { fmtDate, inr } from "@/lib/format";
+import { CheckCircleIcon, ClockIcon, CheckIcon } from "./icons";
+
+export function StatusBadge({ status }: { status: Bill["status"] }) {
+  return status === "paid" ? (
+    <span className="badge paid"><CheckIcon size={14} />Paid</span>
+  ) : (
+    <span className="badge unpaid"><ClockIcon size={14} />Unpaid</span>
+  );
+}
+
+type Props = { bill: Bill; onOpen: () => void; onToggle: () => void };
+
+export default function BillRow({ bill: b, onOpen, onToggle }: Props) {
+  return (
+    <div className="row">
+      <button className="row-main" onClick={onOpen}>
+        <span className="thumb">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={b.thumbUrl} alt="" loading="lazy" />
+        </span>
+        <span className="row-text">
+          <span className={"row-sup" + (b.supplier ? "" : " dim")}>{b.supplier ?? "Supplier not set"}</span>
+          <span className="row-sub">{b.invoiceNo ? `Bill No. ${b.invoiceNo}` : "No bill number"}</span>
+          <span className="row-sub">{fmtDate(b.billDate)}</span>
+        </span>
+        <span className="row-right">
+          <span className={"row-amt" + (b.amount === null ? " dim" : "")}>
+            {b.amount === null ? "No amount" : inr(b.amount)}
+          </span>
+          <StatusBadge status={b.status} />
+        </span>
+      </button>
+      <button
+        className={"tick " + b.status}
+        onClick={onToggle}
+        aria-label={b.status === "paid" ? "Mark as unpaid" : "Mark as paid"}
+        title={b.status === "paid" ? "Mark as unpaid" : "Mark as paid"}
+      >
+        <CheckCircleIcon size={30} />
+      </button>
+    </div>
+  );
+}

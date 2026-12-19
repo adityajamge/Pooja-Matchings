@@ -25,7 +25,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ size: s
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#8b1e3f",
+          background: "#1d5fe0",
           color: "#ffffff",
           fontSize,
           fontWeight: 800,

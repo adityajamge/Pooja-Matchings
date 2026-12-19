@@ -44,6 +44,11 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!sets.length) return Response.json({ error: "Nothing to change" }, { status: 400 });
 
   try {
+    // A supplier typed on a bill becomes a saved supplier, so it shows up as a one-tap choice next time.
+    const supplier = "supplier" in b ? cleanText(b.supplier, 100) : null;
+    if (supplier) {
+      await query(`insert into suppliers (name) values ($1) on conflict (name) do nothing`, [supplier]);
+    }
     values.push(id);
     const rows = await query(
       `update bills set ${sets.join(", ")} where id = $${values.length} returning ${BILL_COLUMNS}`,

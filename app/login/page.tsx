@@ -33,6 +33,7 @@ export default function LoginPage() {
   return (
     <main className="login">
       <form onSubmit={submit}>
+        <div className="logo">PM</div>
         <h1>Pooja Matchings</h1>
         <p className="muted">Enter your PIN to open the bills.</p>
         <input
