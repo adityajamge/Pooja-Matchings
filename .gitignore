@@ -1,0 +1,25 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+*.tsbuildinfo
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+
+# secrets – keep every .env file (including .env.example, which holds the real values) out of git
+.env*
+
+# vercel
+.vercel
+
+# Supplier bill photos contain bank account numbers and GSTINs – keep them off GitHub
+/Bills/
