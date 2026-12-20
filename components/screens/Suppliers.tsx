@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Bill } from "@/lib/types";
 import { inr } from "@/lib/format";
 import Button from "../Button";
+import { useConfirm } from "../Confirm";
 import { PencilIcon, PlusIcon, SearchIcon, StoreIcon } from "../icons";
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, onRemove }: Props) {
+  const confirm = useConfirm();
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -55,7 +57,7 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
       <div className="add-sup">
         <label className="search">
           <SearchIcon size={20} />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search suppliers" aria-label="Search suppliers" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search suppliers" />
         </label>
         <Button className="btn" onClick={add}><PlusIcon size={18} />Add</Button>
       </div>
@@ -120,7 +122,13 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
                 className="btn danger"
                 disabled={working}
                 onClick={async () => {
-                  if (!confirm(`Remove ${editing}? This only works if no bill uses it.`)) return;
+                  const yes = await confirm({
+                    title: "Remove supplier?",
+                    message: `${editing} will be removed. This only works if no bill uses it.`,
+                    confirmLabel: "Remove",
+                    danger: true,
+                  });
+                  if (!yes) return;
                   setWorking(true);
                   try {
                     if (await onRemove(editing)) closeEdit();

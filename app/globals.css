@@ -66,37 +66,29 @@ svg { flex: none; }
 .alert { width: 100%; margin-top: 12px; background: var(--blue-soft); border: 0; border-radius: 14px; padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; color: var(--blue-dark); font-weight: 600; }
 
 /* ---------- Bill rows ---------- */
-.list { display: grid; gap: 10px; }
-.row { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); display: flex; align-items: center; gap: 4px; padding: 10px 8px 10px 10px; }
-.row-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; text-align: left; background: none; border: 0; padding: 0; }
-.thumb { width: 54px; height: 66px; border-radius: 10px; overflow: hidden; background: var(--blue-soft); display: block; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.row-text { display: flex; flex-direction: column; min-width: 0; }
-.row-sup { font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-sub { color: var(--mute); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-sub.date { font-size: 12px; }
-.row-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.row-amt { font-weight: 800; font-size: 17px; }
-.badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 10px 3px 8px; font-size: 13px; font-weight: 600; }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.row { width: 100%; background: var(--card); border: 0; border-radius: 16px; box-shadow: var(--shadow); padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; text-align: left; color: inherit; }
+.row-sup { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; line-height: 1.25; }
+.row-amt { font-weight: 800; font-size: 16px; text-align: right; white-space: nowrap; }
+.row-meta { color: var(--mute); font-size: 13px; line-height: 1.4; display: flex; flex-wrap: wrap; gap: 0 12px; min-width: 0; }
+.row-meta span { white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 10px 3px 8px; font-size: 13px; font-weight: 600; justify-self: end; }
 .badge.unpaid { background: var(--bad-bg); color: var(--bad); }
 .badge.paid { background: var(--ok-bg); color: var(--ok); }
-.row-actions { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
-.trash { width: 40px; height: 34px; border-radius: 10px; border: 0; background: none; color: #94a3b8; display: grid; place-items: center; }
-.trash:active { background: var(--bad-bg); color: var(--bad); }
-.tick { width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; color: #cbd5e1; display: grid; place-items: center; flex: none; }
-.tick.paid { color: var(--ok-solid); }
-.tick:active { background: var(--ok-bg); }
 .empty { text-align: center; color: var(--mute); padding: 34px 16px; }
 .empty .ring { width: 64px; height: 64px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); display: grid; place-items: center; margin: 0 auto 12px; }
 .empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; }
 
 /* ---------- Filters ---------- */
-.pills { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
-.pills::-webkit-scrollbar { display: none; }
-.pills button { flex: none; border: 1px solid var(--line); background: var(--card); padding: 9px 16px; border-radius: 999px; font-size: 15px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 4px; }
+.pills button { flex: none; border: 1px solid var(--line); background: var(--card); padding: 8px 13px; border-radius: 999px; font-size: 14px; }
+@media (max-width: 439px) {
+  .pills { display: grid; grid-template-columns: 1fr 1fr; }
+  .pills button { text-align: center; }
+}
 .pills button.on { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
-.searchbar { display: flex; gap: 8px; margin: 10px 0 12px; }
-.search { position: relative; flex: 1; }
+.searchbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.search { position: relative; flex: 1 1 150px; min-width: 0; }
 .search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--mute); }
 .search input { padding-left: 42px; border-radius: 14px; }
 
@@ -111,9 +103,9 @@ svg { flex: none; }
 .sup-row { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); display: flex; align-items: center; padding: 10px; gap: 6px; }
 .sup-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; background: none; border: 0; padding: 0; }
 .sup-ico { width: 46px; height: 46px; border-radius: 13px; background: var(--blue-soft); color: var(--blue); display: grid; place-items: center; flex: none; }
-.sup-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.sup-name { font-weight: 700; overflow-wrap: anywhere; line-height: 1.25; display: block; }
 .sup-info { flex: 1; min-width: 0; display: block; }
-.sup-right { margin-left: auto; text-align: right; font-weight: 800; font-size: 15px; white-space: nowrap; }
+.sup-right { margin-left: auto; text-align: right; font-weight: 800; font-size: 15px; flex: none; }
 .sup-right small { display: block; font-weight: 600; font-size: 12px; }
 .sup-right .red { color: var(--bad); } .sup-right .green { color: var(--ok); }
 .edit-btn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: none; color: var(--mute); display: grid; place-items: center; flex: none; }
@@ -163,7 +155,7 @@ svg { flex: none; }
 .combo-opt .combo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .combo-opt svg { color: var(--blue); }
 /* the supplier filter on All Bills sits beside the search box */
-.searchbar .combo { width: 52%; flex: none; }
+.searchbar .combo { flex: 1 1 150px; min-width: 0; }
 .searchbar .combo-list { left: auto; right: 0; width: min(290px, 82vw); }
 .combo.filled input { border-color: var(--blue); background: var(--blue-soft); font-weight: 600; }
 .combo-opt.muted-opt { color: var(--mute); }
@@ -179,7 +171,8 @@ svg { flex: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 9px 15px; font-size: 15px; }
 .chip.on { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+@media (max-width: 359px) { .two { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
 .form-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 
 /* ---------- Overlays ---------- */
@@ -188,6 +181,10 @@ svg { flex: none; }
 .modal { background: #fff; border-radius: 20px; padding: 20px; width: min(420px, 100%); }
 .modal h3 { margin: 0 0 12px; }
 .modal .form-foot { grid-template-columns: 1fr 1fr; }
+.confirm-backdrop { z-index: 70; }
+.modal.confirm p { margin: 0 0 18px; color: var(--mute); line-height: 1.45; overflow-wrap: anywhere; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn.bad { background: var(--bad); }
 .busy { background: #fff; padding: 22px 28px; border-radius: 16px; display: flex; gap: 14px; align-items: center; font-weight: 600; }
 .spin { width: 22px; height: 22px; border: 3px solid var(--line); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -195,7 +192,7 @@ svg { flex: none; }
 .toast button { background: none; border: 0; color: #93c5fd; font-weight: 700; font-size: 15px; }
 
 /* ---------- Login ---------- */
-.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: linear-gradient(160deg, #2a6cf0, var(--blue-dark)); }
+.login { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: linear-gradient(160deg, #2a6cf0, var(--blue-dark)); }
 .login form { background: #fff; border-radius: 22px; padding: 26px; width: min(380px, 100%); display: grid; gap: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
 .login .logo { width: 96px; height: 96px; margin: 0 auto; border-radius: 22px; }
 .login h1, .login p { text-align: center; }

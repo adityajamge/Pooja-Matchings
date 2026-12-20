@@ -71,10 +71,21 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   if (!isUuid(id)) return Response.json({ error: "Bad id" }, { status: 400 });
 
   try {
-    const rows = await query(`delete from bills where id = $1 returning image_id`, [id]);
-    if (rows[0]?.image_id) {
-      await deleteImage(rows[0].image_id as string).catch((e) => console.error("Image delete failed", e));
+    const found = await query(`select image_id from bills where id = $1`, [id]);
+    if (!found.length) return Response.json({ ok: true }); // already gone
+
+    // The photo goes first. If Cloudinary fails, the bill is kept (nothing is left behind without a record)
+    // and the user can simply try again.
+    const imageId = found[0].image_id as string | null;
+    if (imageId) {
+      try {
+        await deleteImage(imageId);
+      } catch (e) {
+        console.error("Photo delete failed", e);
+        return Response.json({ error: "Could not delete the photo, so the bill was kept. Please try again." }, { status: 502 });
+      }
     }
+    await query(`delete from bills where id = $1`, [id]);
     return Response.json({ ok: true });
   } catch (e) {
     console.error(e);

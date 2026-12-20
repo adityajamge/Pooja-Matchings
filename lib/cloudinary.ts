@@ -37,10 +37,14 @@ export function signUpload() {
   return { ...params, signature, api_key, cloud_name };
 }
 
+/** Deletes a bill photo. Succeeds if it is gone afterwards (including "it was already gone"); throws otherwise. */
 export async function deleteImage(publicId: string) {
-  await cloudinary.uploader.destroy(publicId, {
+  const res = await cloudinary.uploader.destroy(publicId, {
     resource_type: "image",
     type: "authenticated",
     invalidate: true,
   });
+  if (res?.result !== "ok" && res?.result !== "not found") {
+    throw new Error(`Cloudinary did not delete ${publicId}: ${res?.result ?? "no answer"}`);
+  }
 }

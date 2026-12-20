@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import RegisterSW from "@/components/RegisterSW";
+import { ConfirmProvider } from "@/components/Confirm";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        {children}
+        <ConfirmProvider>{children}</ConfirmProvider>
         <RegisterSW />
       </body>
     </html>

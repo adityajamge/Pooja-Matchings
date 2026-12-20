@@ -31,7 +31,7 @@ export default function BillDetail({ bill, suppliers, onBack, onSave, onToggle, 
   const [editing, setEditing] = useState(false);
 
   async function remove() {
-    if (confirm("Delete this bill and its photo? This cannot be undone.")) await onDelete();
+    await onDelete(); // the app asks "Delete this bill?" first
   }
 
   return (

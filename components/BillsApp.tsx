@@ -9,6 +9,7 @@ import { compressImage, uploadImage } from "@/lib/client-upload";
 import BillDetail from "./BillDetail";
 import NewBill from "./NewBill";
 import Button from "./Button";
+import { useConfirm } from "./Confirm";
 import Home from "./screens/Home";
 import AllBills from "./screens/AllBills";
 import Suppliers from "./screens/Suppliers";
@@ -39,6 +40,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 export default function BillsApp() {
   const router = useRouter();
+  const confirm = useConfirm();
   const [tab, setTab] = useState<Tab>("home");
   const [bills, setBills] = useState<Bill[] | null>(null);
   const [suppliers, setSuppliers] = useState<string[]>([]);
@@ -91,7 +93,7 @@ export default function BillsApp() {
   useEffect(() => {
     // After a reload the browser keeps our old flags on this entry while the screen starts at Home: reset them.
     const s0 = window.history.state;
-    if (s0?.pmTab || s0?.pmDetail || s0?.pmDialog) window.history.replaceState({}, "");
+    if (s0?.pmTab || s0?.pmDetail || s0?.pmDialog || s0?.pmConfirm) window.history.replaceState({}, "");
 
     const onPop = () => {
       const s = window.history.state;
@@ -172,7 +174,12 @@ export default function BillsApp() {
   async function toggleStatus(b: Bill) {
     const next = b.status === "paid" ? "unpaid" : "paid";
     const what = describe(b);
-    if (!confirm(`Mark this bill${what ? ` (${what})` : ""} as ${next}?`)) return;
+    const yes = await confirm({
+      title: next === "paid" ? "Mark as paid?" : "Mark as unpaid?",
+      message: what || undefined,
+      confirmLabel: next === "paid" ? "Mark as paid" : "Mark as unpaid",
+    });
+    if (!yes) return;
     const ok = await patchBill(b.id, next === "paid" ? { status: "paid", paidOn: localToday() } : { status: "unpaid" });
     if (!ok) return; // patchBill already showed the error
     setToast({
@@ -251,7 +258,13 @@ export default function BillsApp() {
 
   async function confirmDelete(b: Bill) {
     const what = describe(b);
-    if (confirm(`Delete this bill${what ? ` (${what})` : ""} and its photo?\n\nThis cannot be undone.`)) await deleteBill(b.id);
+    const yes = await confirm({
+      title: "Delete this bill?",
+      message: `${what ? what + ". " : ""}The bill and its photo will be deleted. This cannot be undone.`,
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (yes) await deleteBill(b.id);
   }
 
   /* ---------- suppliers ---------- */
@@ -359,8 +372,6 @@ export default function BillsApp() {
         <Home
           bills={all}
           onOpen={(id) => openDetail(id)}
-          onToggle={toggleStatus}
-          onDelete={confirmDelete}
           showUnpaid={() => goBills({ status: "unpaid" })}
           showNoAmount={() => goBills({ status: "noamount" })}
         />
@@ -372,8 +383,6 @@ export default function BillsApp() {
           filter={filter}
           setFilter={setFilter}
           onOpen={(id) => openDetail(id)}
-          onToggle={toggleStatus}
-          onDelete={confirmDelete}
         />
       )}
       {bills !== null && tab === "suppliers" && (
@@ -423,7 +432,7 @@ export default function BillsApp() {
           onAddSupplier={addSupplier}
           onRefreshSuppliers={refreshSuppliers}
           onSave={(patch) => patchBill(detailBill.id, patch)}
-          onDelete={() => deleteBill(detailBill.id)}
+          onDelete={() => confirmDelete(detailBill)}
         />
       )}
 
