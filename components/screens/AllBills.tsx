@@ -3,6 +3,7 @@
 import type { Bill } from "@/lib/types";
 import { applyFilter, type BillFilter, type StatusFilter } from "@/lib/filter";
 import BillRow from "../BillRow";
+import SupplierSelect from "../SupplierSelect";
 import { BillsIcon, SearchIcon } from "../icons";
 
 type Props = {
@@ -40,21 +41,20 @@ export default function AllBills({ bills, suppliers, filter, setFilter, onOpen, 
             type="search"
             value={filter.q}
             onChange={(e) => setFilter({ ...filter, q: e.target.value })}
-            placeholder="Search supplier, bill no. or amount"
+            placeholder="Search bills"
             aria-label="Search bills"
           />
         </label>
         {suppliers.length > 0 && (
-          <select
+          <SupplierSelect
+            suppliers={suppliers}
             value={filter.supplier}
-            onChange={(e) => setFilter({ ...filter, supplier: e.target.value })}
-            aria-label="Filter by supplier"
-          >
-            <option value="">All suppliers</option>
-            {suppliers.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+            onChange={(name) => setFilter({ ...filter, supplier: name })}
+            placeholder="All suppliers"
+            clearLabel="All suppliers"
+            clearFirst
+            ariaLabel="Filter by supplier"
+          />
         )}
       </div>
 

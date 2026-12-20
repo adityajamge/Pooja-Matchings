@@ -99,7 +99,6 @@ svg { flex: none; }
 .search { position: relative; flex: 1; }
 .search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--mute); }
 .search input { padding-left: 42px; border-radius: 14px; }
-.searchbar select { width: 42%; border-radius: 14px; }
 
 /* ---------- Suppliers ---------- */
 .add-sup { display: flex; gap: 8px; margin-bottom: 14px; }
@@ -163,6 +162,10 @@ svg { flex: none; }
 .combo-opt.active { background: var(--blue-soft); }
 .combo-opt .combo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .combo-opt svg { color: var(--blue); }
+/* the supplier filter on All Bills sits beside the search box */
+.searchbar .combo { width: 52%; flex: none; }
+.searchbar .combo-list { left: auto; right: 0; width: min(290px, 82vw); }
+.combo.filled input { border-color: var(--blue); background: var(--blue-soft); font-weight: 600; }
 .combo-opt.muted-opt { color: var(--mute); }
 .combo-empty { padding: 14px 12px; color: var(--mute); font-size: 14px; }
 

@@ -12,12 +12,27 @@ type Props = {
   suppliers: string[];
   value: string;
   onChange: (name: string) => void;
-  /** Saves a brand-new supplier and returns its saved name (or null if it failed). */
-  onCreate: (name: string) => Promise<string | null>;
+  /** Saves a brand-new supplier and returns its saved name (or null if it failed). Leave out to only pick existing ones (a filter). */
+  onCreate?: (name: string) => Promise<string | null>;
+  placeholder?: string;
+  /** Text of the option that empties the field. */
+  clearLabel?: string;
+  /** Filter mode: that option is always the first in the list (like "All suppliers"). */
+  clearFirst?: boolean;
+  ariaLabel?: string;
 };
 
 /** One field that is both a search box and a dropdown list of suppliers, A to Z. */
-export default function SupplierSelect({ suppliers, value, onChange, onCreate }: Props) {
+export default function SupplierSelect({
+  suppliers,
+  value,
+  onChange,
+  onCreate,
+  placeholder = "Search or choose a supplier",
+  clearLabel = "No supplier",
+  clearFirst = false,
+  ariaLabel = "Supplier",
+}: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -33,10 +48,12 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
   const formatted = formatSupplierName(q);
   const exact = sorted.some((s) => s.toLowerCase() === formatted.toLowerCase());
 
+  const clear = [{ kind: "clear" as const, name: "" }];
   const options: Option[] = [
+    ...(clearFirst && !q ? clear : []),
     ...matches.map((name) => ({ kind: "supplier" as const, name })),
-    ...(q && !exact ? [{ kind: "create" as const, name: formatted }] : []),
-    ...(value && !q ? [{ kind: "clear" as const, name: "" }] : []),
+    ...(onCreate && q && !exact ? [{ kind: "create" as const, name: formatted }] : []),
+    ...(!clearFirst && value && !q ? clear : []),
   ];
   const activeIndex = Math.min(active, options.length - 1);
 
@@ -48,7 +65,7 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
   async function choose(o: Option) {
     if (o.kind === "clear") onChange("");
     else if (o.kind === "supplier") onChange(o.name);
-    else {
+    else if (onCreate) {
       if (creatingRef.current) return;
       creatingRef.current = true;
       setCreating(true);
@@ -80,7 +97,7 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
   }
 
   return (
-    <div className="combo">
+    <div className={"combo" + (clearFirst && value ? " filled" : "")}>
       <div className="combo-field">
         <input
           ref={inputRef}
@@ -90,7 +107,7 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
           aria-autocomplete="list"
           autoComplete="off"
           value={open ? query : value}
-          placeholder={open && value ? value : "Search or choose a supplier"}
+          placeholder={open && value ? value : placeholder}
           onFocus={() => setOpen(true)}
           onBlur={close}
           onChange={(e) => {
@@ -99,7 +116,7 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          aria-label="Supplier"
+          aria-label={ariaLabel}
           disabled={creating}
         />
         {creating && <Spinner className="combo-spin" />}
@@ -119,22 +136,22 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
       {open && (
         <ul id={listId} role="listbox" className="combo-list" onMouseDown={(e) => e.preventDefault()}>
           {options.length === 0 && (
-            <li className="combo-empty">No suppliers yet. Type a name to add one.</li>
+            <li className="combo-empty">{onCreate ? "No suppliers yet. Type a name to add one." : "No supplier matches."}</li>
           )}
           {options.map((o, i) => (
             <li
               key={o.kind + o.name}
               role="option"
               aria-selected={o.kind === "supplier" && o.name === value}
-              className={"combo-opt" + (i === activeIndex ? " active" : "") + (o.kind === "clear" ? " muted-opt" : "")}
+              className={"combo-opt" + (i === activeIndex ? " active" : "") + (o.kind === "clear" && !clearFirst ? " muted-opt" : "")}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(o)}
             >
               {o.kind === "create" && <PlusIcon size={18} />}
               <span className="combo-text">
-                {o.kind === "create" ? `Add "${o.name}"` : o.kind === "clear" ? "No supplier" : o.name}
+                {o.kind === "create" ? `Add "${o.name}"` : o.kind === "clear" ? clearLabel : o.name}
               </span>
-              {o.kind === "supplier" && o.name === value && <CheckIcon size={18} />}
+              {((o.kind === "supplier" && o.name === value) || (o.kind === "clear" && clearFirst && !value)) && <CheckIcon size={18} />}
             </li>
           ))}
         </ul>
