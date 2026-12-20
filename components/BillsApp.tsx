@@ -133,8 +133,14 @@ export default function BillsApp() {
     }
   }
 
+  /** "Supplier, Bill 123, ₹5,000" for confirmation boxes (whatever is known about the bill). */
+  const describe = (b: Bill) =>
+    [b.supplier, b.invoiceNo && `Bill ${b.invoiceNo}`, b.amount !== null && inr(b.amount)].filter(Boolean).join(", ");
+
   function toggleStatus(b: Bill) {
     const next = b.status === "paid" ? "unpaid" : "paid";
+    const what = describe(b);
+    if (!confirm(`Mark this bill${what ? ` (${what})` : ""} as ${next}?`)) return;
     patchBill(b.id, next === "paid" ? { status: "paid", paidOn: localToday() } : { status: "unpaid" });
     setToast({
       msg: next === "paid" ? "Marked as paid" : "Marked as unpaid",
@@ -211,7 +217,7 @@ export default function BillsApp() {
   }
 
   function confirmDelete(b: Bill) {
-    const what = [b.supplier, b.invoiceNo && `Bill ${b.invoiceNo}`, b.amount !== null && inr(b.amount)].filter(Boolean).join(", ");
+    const what = describe(b);
     if (confirm(`Delete this bill${what ? ` (${what})` : ""} and its photo?\n\nThis cannot be undone.`)) deleteBill(b.id);
   }
 
