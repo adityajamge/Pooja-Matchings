@@ -1,7 +1,7 @@
 "use client";
 
 import type { Bill } from "@/lib/types";
-import { fmtDate, inr } from "@/lib/format";
+import { fmtDateShort, inr } from "@/lib/format";
 import { CheckCircleIcon, ClockIcon, CheckIcon, TrashIcon } from "./icons";
 
 export function StatusBadge({ status }: { status: Bill["status"] }) {
@@ -25,7 +25,8 @@ export default function BillRow({ bill: b, onOpen, onToggle, onDelete }: Props) 
         <span className="row-text">
           <span className={"row-sup" + (b.supplier ? "" : " dim")}>{b.supplier ?? "Supplier not set"}</span>
           <span className="row-sub">{b.invoiceNo ? `Bill No. ${b.invoiceNo}` : "No bill number"}</span>
-          <span className="row-sub">{fmtDate(b.billDate)}</span>
+          <span className="row-sub date">Bill date: {fmtDateShort(b.billDate)}</span>
+          {b.status === "paid" && <span className="row-sub date">Paid date: {fmtDateShort(b.paidOn)}</span>}
         </span>
         <span className="row-right">
           <span className={"row-amt" + (b.amount === null ? " dim" : "")}>

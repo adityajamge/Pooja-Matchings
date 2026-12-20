@@ -13,7 +13,6 @@ import {
   PencilIcon,
   StoreIcon,
   TrashIcon,
-  WalletIcon,
 } from "./icons";
 
 type Props = {
@@ -81,6 +80,7 @@ export default function BillDetail({ bill, suppliers, onBack, onSave, onToggle, 
                 </div>
                 <div className="kv"><span>Bill No.</span><span className={bill.invoiceNo ? "" : "dim"}>{bill.invoiceNo ?? "Not added"}</span></div>
                 <div className="kv"><span>Bill Date</span><span>{fmtDate(bill.billDate)}</span></div>
+                <div className="kv"><span>Paid Date</span><span className={bill.status === "paid" ? "" : "dim"}>{bill.status === "paid" ? fmtDate(bill.paidOn) : "Not paid yet"}</span></div>
                 <div className="kv"><span>Amount</span><span className={bill.amount === null ? "dim" : ""}>{bill.amount === null ? "Not added" : inr(bill.amount)}</span></div>
               </section>
 
@@ -99,13 +99,6 @@ export default function BillDetail({ bill, suppliers, onBack, onSave, onToggle, 
                   <img src={bill.fullUrl} alt="Bill photo" />
                   Tap to open full size
                 </a>
-              </section>
-
-              <section className="card">
-                <h3><WalletIcon size={20} />Payment</h3>
-                <div className={bill.status === "paid" ? "" : "muted"}>
-                  {bill.status === "paid" ? `Paid on ${fmtDate(bill.paidOn)}` : "Not paid yet"}
-                </div>
               </section>
 
               <section className="card">
@@ -145,6 +138,7 @@ export function EditForm({
   const [supplier, setSupplier] = useState(bill.supplier ?? "");
   const [amount, setAmount] = useState(bill.amount === null ? "" : String(bill.amount));
   const [billDate, setBillDate] = useState(bill.billDate);
+  const [paidOn, setPaidOn] = useState(bill.paidOn ?? localToday()); // used only while the status is Paid
   const [invoiceNo, setInvoiceNo] = useState(bill.invoiceNo ?? "");
   const [note, setNote] = useState(bill.note ?? "");
 
@@ -160,9 +154,14 @@ export function EditForm({
       return;
     }
     const patch: BillPatch = {};
-    if (status !== bill.status) {
-      patch.status = status;
-      if (status === "paid") patch.paidOn = localToday();
+    if (status === "paid") {
+      const day = paidOn || localToday();
+      if (bill.status !== "paid" || day !== bill.paidOn) {
+        patch.status = "paid";
+        patch.paidOn = day;
+      }
+    } else if (bill.status !== "unpaid") {
+      patch.status = "unpaid";
     }
     if ((supplier.trim() || null) !== bill.supplier) patch.supplier = supplier.trim() || null;
     if (amt !== bill.amount) patch.amount = amt;
@@ -194,6 +193,13 @@ export function EditForm({
             <input type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} />
           </div>
         </div>
+
+        {status === "paid" && (
+          <>
+            <label>Paid date</label>
+            <input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+          </>
+        )}
 
         <label>Bill number</label>
         <input value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} placeholder="Optional" />

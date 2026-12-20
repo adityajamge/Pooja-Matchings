@@ -22,6 +22,12 @@ export function fmtDate(iso: string | null): string {
   });
 }
 
+/** Short form for tight list rows: 20 Dec 26. */
+export function fmtDateShort(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "2-digit" });
+}
+
 /** A to Z, ignoring capital letters, so the list always reads in the same order. */
 export function sortSuppliers(names: string[]): string[] {
   return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }) || a.localeCompare(b));
