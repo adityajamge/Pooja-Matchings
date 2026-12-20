@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "reset-data": "node --env-file=.env scripts/reset-data.mjs"
+    "reset-data": "node --env-file=.env scripts/reset-data.mjs",
+    "format-suppliers": "node --env-file=.env scripts/format-supplier-names.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

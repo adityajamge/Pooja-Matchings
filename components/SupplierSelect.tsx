@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { sortSuppliers } from "@/lib/format";
+import { formatSupplierName } from "@/lib/names";
 import { Spinner } from "./Button";
 import { CheckIcon, ChevronDownIcon, PlusIcon } from "./icons";
 
@@ -29,11 +30,12 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
   const lower = q.toLowerCase();
   const sorted = sortSuppliers(suppliers);
   const matches = q ? sorted.filter((s) => s.toLowerCase().includes(lower)) : sorted;
-  const exact = sorted.some((s) => s.toLowerCase() === lower);
+  const formatted = formatSupplierName(q);
+  const exact = sorted.some((s) => s.toLowerCase() === formatted.toLowerCase());
 
   const options: Option[] = [
     ...matches.map((name) => ({ kind: "supplier" as const, name })),
-    ...(q && !exact ? [{ kind: "create" as const, name: q }] : []),
+    ...(q && !exact ? [{ kind: "create" as const, name: formatted }] : []),
     ...(value && !q ? [{ kind: "clear" as const, name: "" }] : []),
   ];
   const activeIndex = Math.min(active, options.length - 1);

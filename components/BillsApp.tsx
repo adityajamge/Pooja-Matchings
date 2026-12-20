@@ -253,9 +253,10 @@ export default function BillsApp() {
 
   async function renameSupplier(name: string, newName: string): Promise<boolean> {
     try {
-      await api("/api/suppliers", json("PATCH", { name, newName }));
-      setSuppliers((cur) => sortNames(cur.map((s) => (s === name ? newName : s))));
-      setBills((cur) => cur && cur.map((b) => (b.supplier === name ? { ...b, supplier: newName } : b)));
+      // The server formats the name (Title Case), so use the name it sends back.
+      const { name: saved } = await api<{ name: string }>("/api/suppliers", json("PATCH", { name, newName }));
+      setSuppliers((cur) => sortNames(cur.map((s) => (s === name ? saved : s))));
+      setBills((cur) => cur && cur.map((b) => (b.supplier === name ? { ...b, supplier: saved } : b)));
       return true;
     } catch (e) {
       setToast({ msg: (e as Error).message });

@@ -2,6 +2,7 @@ import { query } from "@/lib/db";
 import { requireAuth } from "@/lib/session";
 import { cleanText } from "@/lib/bills";
 import { canonicalSupplier } from "@/lib/suppliers";
+import { formatSupplierName } from "@/lib/names";
 
 export async function GET() {
   const denied = await requireAuth();
@@ -45,7 +46,8 @@ export async function PATCH(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   const name = cleanText(body.name, 100);
-  const newName = cleanText(body.newName, 100);
+  const typedName = cleanText(body.newName, 100);
+  const newName = typedName && formatSupplierName(typedName);
   if (!name || !newName) return Response.json({ error: "Please type a supplier name" }, { status: 400 });
 
   try {
