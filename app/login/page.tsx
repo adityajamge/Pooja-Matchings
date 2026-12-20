@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Button from "@/components/Button";
 
 export default function LoginPage() {
   const [pin, setPin] = useState("");
@@ -9,6 +10,7 @@ export default function LoginPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return; // already checking
     setBusy(true);
     setError("");
     try {
@@ -47,7 +49,7 @@ export default function LoginPage() {
           aria-label="PIN"
         />
         {error && <div className="err">{error}</div>}
-        <button className="primary" disabled={busy || !pin}>{busy ? "Checking…" : "Open"}</button>
+        <Button type="submit" className="btn block" loading={busy} disabled={!pin}>Open</Button>
       </form>
     </main>
   );

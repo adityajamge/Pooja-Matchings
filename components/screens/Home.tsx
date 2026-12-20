@@ -8,8 +8,8 @@ import { CameraIcon, CheckCircleIcon, ChevronRightIcon, ClockIcon, LayersIcon } 
 type Props = {
   bills: Bill[];
   onOpen: (id: string) => void;
-  onToggle: (b: Bill) => void;
-  onDelete: (b: Bill) => void;
+  onToggle: (b: Bill) => unknown;
+  onDelete: (b: Bill) => unknown;
   showUnpaid: () => void;
   showNoAmount: () => void;
 };

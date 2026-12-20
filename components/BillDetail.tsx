@@ -5,6 +5,7 @@ import type { Bill, BillPatch, BillStatus } from "@/lib/types";
 import { fmtDate, inr, localToday } from "@/lib/format";
 import { StatusBadge } from "./BillRow";
 import SupplierSelect from "./SupplierSelect";
+import Button from "./Button";
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -19,9 +20,9 @@ type Props = {
   bill: Bill;
   suppliers: string[];
   onBack: () => void;
-  onSave: (patch: BillPatch) => void;
-  onToggle: () => void;
-  onDelete: () => void;
+  onSave: (patch: BillPatch) => Promise<boolean>;
+  onToggle: () => unknown;
+  onDelete: () => unknown;
   onAddSupplier: (name: string) => Promise<string | null>;
   onRefreshSuppliers: () => void;
 };
@@ -29,8 +30,8 @@ type Props = {
 export default function BillDetail({ bill, suppliers, onBack, onSave, onToggle, onDelete, onAddSupplier, onRefreshSuppliers }: Props) {
   const [editing, setEditing] = useState(false);
 
-  function remove() {
-    if (confirm("Delete this bill and its photo? This cannot be undone.")) onDelete();
+  async function remove() {
+    if (confirm("Delete this bill and its photo? This cannot be undone.")) await onDelete();
   }
 
   return (
@@ -46,9 +47,9 @@ export default function BillDetail({ bill, suppliers, onBack, onSave, onToggle, 
               <PencilIcon size={22} />
             </button>
           )}
-          <button className="icon-btn plain" onClick={remove} aria-label="Delete bill">
+          <Button className="icon-btn plain" onClick={remove} aria-label="Delete bill">
             <TrashIcon size={22} />
-          </button>
+          </Button>
         </header>
 
         <div className="pad">
@@ -60,9 +61,9 @@ export default function BillDetail({ bill, suppliers, onBack, onSave, onToggle, 
               onAddSupplier={onAddSupplier}
               onRefreshSuppliers={onRefreshSuppliers}
               onCancel={() => setEditing(false)}
-              onSave={(patch) => {
-                setEditing(false);
-                if (Object.keys(patch).length) onSave(patch);
+              onSave={async (patch) => {
+                // Close the form once the server has accepted the change (or if nothing changed).
+                if (Object.keys(patch).length === 0 || (await onSave(patch))) setEditing(false);
               }}
             />
           ) : (
@@ -86,9 +87,9 @@ export default function BillDetail({ bill, suppliers, onBack, onSave, onToggle, 
 
               <section className="actions">
                 {bill.status === "unpaid" ? (
-                  <button className="btn good block" onClick={onToggle}><CheckIcon size={20} />Mark as Paid</button>
+                  <Button className="btn good block" onClick={onToggle}><CheckIcon size={20} />Mark as Paid</Button>
                 ) : (
-                  <button className="btn ghost block" onClick={onToggle}><ClockIcon size={20} />Mark as Unpaid</button>
+                  <Button className="btn ghost block" onClick={onToggle}><ClockIcon size={20} />Mark as Unpaid</Button>
                 )}
               </section>
 
@@ -132,7 +133,7 @@ export function EditForm({
   onAddSupplier: (name: string) => Promise<string | null>;
   onRefreshSuppliers: () => void;
   onCancel: () => void;
-  onSave: (patch: BillPatch) => void;
+  onSave: (patch: BillPatch) => unknown;
 }) {
   const [status, setStatus] = useState<BillStatus>(bill.status);
   const [supplier, setSupplier] = useState(bill.supplier ?? "");
@@ -141,13 +142,14 @@ export function EditForm({
   const [paidOn, setPaidOn] = useState(bill.paidOn ?? localToday()); // used only while the status is Paid
   const [invoiceNo, setInvoiceNo] = useState(bill.invoiceNo ?? "");
   const [note, setNote] = useState(bill.note ?? "");
+  const [saving, setSaving] = useState(false);
 
   // Always show the current list from the database when the form opens.
   useEffect(() => {
     onRefreshSuppliers();
   }, [onRefreshSuppliers]);
 
-  function save() {
+  async function save() {
     const amt = amount.trim() === "" ? null : Number(amount.replace(/,/g, ""));
     if (amt !== null && (!Number.isFinite(amt) || amt < 0)) {
       alert("Please type the amount as a number, like 12500");
@@ -168,7 +170,12 @@ export function EditForm({
     if (billDate && billDate !== bill.billDate) patch.billDate = billDate;
     if ((invoiceNo.trim() || null) !== bill.invoiceNo) patch.invoiceNo = invoiceNo.trim() || null;
     if ((note.trim() || null) !== bill.note) patch.note = note.trim() || null;
-    onSave(patch);
+    setSaving(true); // Cancel is locked while the request is running
+    try {
+      await onSave(patch);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -207,8 +214,8 @@ export function EditForm({
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
 
         <div className="form-foot">
-          <button className="btn ghost" onClick={onCancel}>{cancelLabel}</button>
-          <button className="btn" onClick={save}>{saveLabel}</button>
+          <button className="btn ghost" onClick={onCancel} disabled={saving}>{cancelLabel}</button>
+          <Button className="btn" onClick={save}>{saveLabel}</Button>
         </div>
       </section>
     </>

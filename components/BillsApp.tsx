@@ -8,6 +8,7 @@ import { EMPTY_FILTER, type BillFilter } from "@/lib/filter";
 import { compressImage, uploadImage } from "@/lib/client-upload";
 import BillDetail from "./BillDetail";
 import NewBill from "./NewBill";
+import Button from "./Button";
 import Home from "./screens/Home";
 import AllBills from "./screens/AllBills";
 import Suppliers from "./screens/Suppliers";
@@ -15,7 +16,7 @@ import { BillsIcon, CameraIcon, HomeIcon, ImageIcon, LogoutIcon, StoreIcon } fro
 
 type Tab = "home" | "suppliers" | "bills";
 type Draft = { items: { file: File; url: string }[]; index: number };
-type Toast = { msg: string; undo?: () => void };
+type Toast = { msg: string; undo?: () => unknown };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -46,7 +47,7 @@ export default function BillsApp() {
   // Photos that were taken but not saved yet. They stay on this device until Save is pressed.
   const [draft, setDraftState] = useState<Draft | null>(null);
   const draftRef = useRef<Draft | null>(null);
-  const [busy, setBusy] = useState("");
+  const [savingDraft, setSavingDraft] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -108,9 +109,10 @@ export default function BillsApp() {
   const replaceBill = (b: Bill) => setBills((cur) => cur && cur.map((x) => (x.id === b.id ? b : x)));
   const sortNames = sortSuppliers;
 
-  async function patchBill(id: string, patch: BillPatch) {
+  /** Saves a change. Resolves to true if the server accepted it (otherwise the screen is put back). */
+  async function patchBill(id: string, patch: BillPatch): Promise<boolean> {
     const before = bills?.find((b) => b.id === id);
-    if (!before) return;
+    if (!before) return false;
     setBills(
       (cur) =>
         cur &&
@@ -127,9 +129,11 @@ export default function BillsApp() {
     try {
       const { bill } = await api<{ bill: Bill }>(`/api/bills/${id}`, json("PATCH", patch));
       replaceBill(bill);
+      return true;
     } catch (e) {
       replaceBill(before);
       setToast({ msg: "Not saved: " + (e as Error).message });
+      return false;
     }
   }
 
@@ -137,11 +141,12 @@ export default function BillsApp() {
   const describe = (b: Bill) =>
     [b.supplier, b.invoiceNo && `Bill ${b.invoiceNo}`, b.amount !== null && inr(b.amount)].filter(Boolean).join(", ");
 
-  function toggleStatus(b: Bill) {
+  async function toggleStatus(b: Bill) {
     const next = b.status === "paid" ? "unpaid" : "paid";
     const what = describe(b);
     if (!confirm(`Mark this bill${what ? ` (${what})` : ""} as ${next}?`)) return;
-    patchBill(b.id, next === "paid" ? { status: "paid", paidOn: localToday() } : { status: "unpaid" });
+    const ok = await patchBill(b.id, next === "paid" ? { status: "paid", paidOn: localToday() } : { status: "unpaid" });
+    if (!ok) return; // patchBill already showed the error
     setToast({
       msg: next === "paid" ? "Marked as paid" : "Marked as unpaid",
       undo: () => patchBill(b.id, b.status === "paid" ? { status: "paid", paidOn: b.paidOn ?? localToday() } : { status: "unpaid" }),
@@ -186,7 +191,7 @@ export default function BillsApp() {
   async function saveDraft(patch: BillPatch) {
     const d = draftRef.current;
     if (!d) return;
-    setBusy("Saving bill");
+    setSavingDraft(true);
     try {
       const imageId = await uploadImage(await compressImage(d.items[d.index].file));
       const { bill } = await api<{ bill: Bill }>("/api/bills", json("POST", { imageId, billDate: localToday(), ...patch }));
@@ -201,7 +206,7 @@ export default function BillsApp() {
       // The form stays open with everything typed, so they can just press Save again.
       setToast({ msg: "Not saved: " + (e as Error).message });
     } finally {
-      setBusy("");
+      setSavingDraft(false);
     }
   }
 
@@ -216,9 +221,9 @@ export default function BillsApp() {
     }
   }
 
-  function confirmDelete(b: Bill) {
+  async function confirmDelete(b: Bill) {
     const what = describe(b);
-    if (confirm(`Delete this bill${what ? ` (${what})` : ""} and its photo?\n\nThis cannot be undone.`)) deleteBill(b.id);
+    if (confirm(`Delete this bill${what ? ` (${what})` : ""} and its photo?\n\nThis cannot be undone.`)) await deleteBill(b.id);
   }
 
   /* ---------- suppliers ---------- */
@@ -297,9 +302,9 @@ export default function BillsApp() {
             {tab === "home" && <div className="sub">Supplier Bills</div>}
           </div>
         </div>
-        <button className="icon-btn" onClick={logout} aria-label="Log out" title="Log out">
+        <Button className="icon-btn" onClick={logout} aria-label="Log out" title="Log out">
           <LogoutIcon size={20} />
-        </button>
+        </Button>
       </header>
 
       {loadError && (
@@ -355,11 +360,11 @@ export default function BillsApp() {
 
       {tab !== "suppliers" && (
         <div className="addbar">
-          <button className="add-main" onClick={() => cameraRef.current?.click()} disabled={!!busy}>
+          <button className="add-main" onClick={() => cameraRef.current?.click()}>
             <CameraIcon size={24} />
             Add Bill
           </button>
-          <button className="add-gal" onClick={() => galleryRef.current?.click()} disabled={!!busy} aria-label="Add bills from gallery" title="Add from gallery">
+          <button className="add-gal" onClick={() => galleryRef.current?.click()} aria-label="Add bills from gallery" title="Add from gallery">
             <ImageIcon size={26} />
           </button>
         </div>
@@ -379,12 +384,6 @@ export default function BillsApp() {
         </button>
       </nav>
 
-      {busy && (
-        <div className="backdrop">
-          <div className="busy"><div className="spin" />{busy}</div>
-        </div>
-      )}
-
       {detail && detailBill && (
         <BillDetail
           key={detailBill.id}
@@ -394,9 +393,7 @@ export default function BillsApp() {
           onToggle={() => toggleStatus(detailBill)}
           onAddSupplier={addSupplier}
           onRefreshSuppliers={refreshSuppliers}
-          onSave={(patch) => {
-            if (Object.keys(patch).length) patchBill(detailBill.id, patch);
-          }}
+          onSave={(patch) => patchBill(detailBill.id, patch)}
           onDelete={() => deleteBill(detailBill.id)}
         />
       )}
@@ -410,6 +407,7 @@ export default function BillsApp() {
           suppliers={suppliers}
           onAddSupplier={addSupplier}
           onRefreshSuppliers={refreshSuppliers}
+          saving={savingDraft}
           onSave={saveDraft}
           onSkip={nextDraft}
           onBack={cancelDraft}
@@ -420,14 +418,14 @@ export default function BillsApp() {
         <div className="toast">
           <span>{toast.msg}</span>
           {toast.undo && (
-            <button
-              onClick={() => {
-                toast.undo?.();
+            <Button
+              onClick={async () => {
+                await toast.undo?.();
                 setToast(null);
               }}
             >
               Undo
-            </button>
+            </Button>
           )}
         </div>
       )}

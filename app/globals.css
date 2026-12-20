@@ -17,12 +17,16 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
+html { overscroll-behavior-y: none; -webkit-text-size-adjust: 100%; }
 body {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; /* like an app: tapping text does not select it */
   font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
   color: var(--ink);
 }
-button { font: inherit; cursor: pointer; color: inherit; }
+button { font: inherit; cursor: pointer; color: inherit; touch-action: manipulation; }
+input, textarea, select { -webkit-user-select: text; user-select: text; }
+img { -webkit-user-drag: none; }
 button:disabled { opacity: 0.5; cursor: default; }
 input, select, textarea { font: inherit; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
 input:focus, select:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
@@ -196,3 +200,50 @@ svg { flex: none; }
 .login p { margin: 0; }
 .login input { font-size: 22px; text-align: center; letter-spacing: 4px; }
 .login .err { color: var(--bad); font-size: 14px; }
+
+/* ---------- Shared Button: spinner + busy state ---------- */
+.btn-content { display: contents; }
+.is-loading { position: relative; cursor: progress; }
+.is-loading:disabled { opacity: 0.85; }
+.is-loading .btn-content { visibility: hidden; }
+.spinner {
+  position: absolute; left: 50%; top: 50%;
+  width: var(--spin, 20px); height: var(--spin, 20px);
+  margin: calc(var(--spin, 20px) / -2) 0 0 calc(var(--spin, 20px) / -2);
+  border: 3px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+.btn { --spin: 20px; }
+.btn.block { --spin: 22px; }
+.tick { --spin: 24px; }
+.trash { --spin: 18px; }
+.icon-btn { --spin: 20px; }
+.edit-btn { --spin: 18px; }
+.toast button { --spin: 16px; position: relative; }
+.combo-spin { left: auto; right: 14px; margin: -10px 0 0 0; --spin: 20px; color: var(--blue); }
+
+/* ---------- Native feel ---------- */
+.btn, .tick, .trash, .icon-btn, .edit-btn, .add-main, .add-gal, .nav button, .seg button, .chip, .alert, .sup-main, .row-main {
+  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.12s ease;
+}
+.btn:active:not(:disabled), .tick:active:not(:disabled), .trash:active:not(:disabled), .icon-btn:active:not(:disabled),
+.edit-btn:active:not(:disabled), .add-main:active:not(:disabled), .add-gal:active:not(:disabled), .seg button:active, .chip:active, .alert:active {
+  transform: scale(0.96);
+}
+.nav button:active { transform: scale(0.92); }
+.row-main:active, .sup-main:active { opacity: 0.6; }
+
+@keyframes slide-in { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-up { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes pop { from { transform: scale(0.94); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.screen { animation: slide-in 0.22s ease-out; }
+.toast { animation: fade-up 0.2s ease-out; }
+.modal { animation: pop 0.16s ease-out; }
+.backdrop { animation: fade 0.16s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .screen, .toast, .modal, .backdrop { animation: none; }
+  .btn, .tick, .trash, .icon-btn, .edit-btn, .add-main, .add-gal, .nav button, .seg button, .chip, .alert { transition: none; }
+}

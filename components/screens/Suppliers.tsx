@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Bill } from "@/lib/types";
 import { inr } from "@/lib/format";
+import Button from "../Button";
 import { PencilIcon, PlusIcon, SearchIcon, StoreIcon } from "../icons";
 
 type Props = {
@@ -18,6 +19,7 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
+  const [working, setWorking] = useState(false); // a request from the edit dialog is running
 
   async function add() {
     const name = prompt("Supplier name")?.trim();
@@ -35,7 +37,7 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
           <SearchIcon size={20} />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search suppliers" aria-label="Search suppliers" />
         </label>
-        <button className="btn" onClick={add}><PlusIcon size={18} />Add</button>
+        <Button className="btn" onClick={add}><PlusIcon size={18} />Add</Button>
       </div>
 
       {suppliers.length === 0 ? (
@@ -92,30 +94,42 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
       )}
 
       {editing && (
-        <div className="backdrop" onClick={() => setEditing(null)}>
+        <div className="backdrop" onClick={() => !working && setEditing(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <h3>Edit supplier</h3>
             <input value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="Supplier name" autoFocus />
             <div className="form-foot">
-              <button
+              <Button
                 className="btn danger"
+                disabled={working}
                 onClick={async () => {
-                  if (confirm(`Remove ${editing}? This only works if no bill uses it.`) && (await onRemove(editing))) setEditing(null);
+                  if (!confirm(`Remove ${editing}? This only works if no bill uses it.`)) return;
+                  setWorking(true);
+                  try {
+                    if (await onRemove(editing)) setEditing(null);
+                  } finally {
+                    setWorking(false);
+                  }
                 }}
               >
                 Remove
-              </button>
-              <button
+              </Button>
+              <Button
                 className="btn"
-                disabled={!newName.trim() || newName.trim() === editing}
+                disabled={working || !newName.trim() || newName.trim() === editing}
                 onClick={async () => {
-                  if (await onRename(editing, newName.trim())) setEditing(null);
+                  setWorking(true);
+                  try {
+                    if (await onRename(editing, newName.trim())) setEditing(null);
+                  } finally {
+                    setWorking(false);
+                  }
                 }}
               >
                 Save
-              </button>
+              </Button>
             </div>
-            <button className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setEditing(null)}>Cancel</button>
+            <button className="btn ghost block" style={{ marginTop: 10 }} disabled={working} onClick={() => setEditing(null)}>Cancel</button>
           </div>
         </div>
       )}

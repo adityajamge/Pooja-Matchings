@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { sortSuppliers } from "@/lib/format";
+import { Spinner } from "./Button";
 import { CheckIcon, ChevronDownIcon, PlusIcon } from "./icons";
 
 type Option = { kind: "supplier" | "create" | "clear"; name: string };
@@ -21,6 +22,7 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
   const [active, setActive] = useState(0);
   const [creating, setCreating] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const creatingRef = useRef(false); // set instantly, so a double tap on "Add" saves the supplier once
   const listId = useId();
 
   const q = query.trim();
@@ -45,8 +47,11 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
     if (o.kind === "clear") onChange("");
     else if (o.kind === "supplier") onChange(o.name);
     else {
+      if (creatingRef.current) return;
+      creatingRef.current = true;
       setCreating(true);
       const saved = await onCreate(o.name);
+      creatingRef.current = false;
       setCreating(false);
       if (!saved) return; // the app shows the error; keep the list open so they can retry
       onChange(saved);
@@ -95,9 +100,11 @@ export default function SupplierSelect({ suppliers, value, onChange, onCreate }:
           aria-label="Supplier"
           disabled={creating}
         />
+        {creating && <Spinner className="combo-spin" />}
         <button
           type="button"
           className="combo-chev"
+          hidden={creating}
           tabIndex={-1}
           aria-label={open ? "Close supplier list" : "Open supplier list"}
           onMouseDown={(e) => e.preventDefault()}

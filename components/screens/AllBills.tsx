@@ -11,8 +11,8 @@ type Props = {
   filter: BillFilter;
   setFilter: (f: BillFilter) => void;
   onOpen: (id: string) => void;
-  onToggle: (b: Bill) => void;
-  onDelete: (b: Bill) => void;
+  onToggle: (b: Bill) => unknown;
+  onDelete: (b: Bill) => unknown;
 };
 
 export default function AllBills({ bills, suppliers, filter, setFilter, onOpen, onToggle, onDelete }: Props) {
