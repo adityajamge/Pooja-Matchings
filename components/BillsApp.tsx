@@ -82,19 +82,47 @@ export default function BillsApp() {
   }, [toast]);
 
   /* ---------- the phone's Back button closes the bill screen instead of leaving the app ---------- */
+  /*
+   * Browser history, so the phone's Back button works like in a native app:
+   *   Home (first entry)  ->  Suppliers / All Bills (one entry)  ->  bill screen or new-bill photo (on top)
+   * Back closes the top layer first, then returns to Home, and only then leaves the app.
+   * Each entry carries a flag in history.state: pmTab, pmDetail (or pmDialog for the supplier dialog).
+   */
   useEffect(() => {
+    // After a reload the browser keeps our old flags on this entry while the screen starts at Home: reset them.
+    const s0 = window.history.state;
+    if (s0?.pmTab || s0?.pmDetail || s0?.pmDialog) window.history.replaceState({}, "");
+
     const onPop = () => {
-      setDetail(null);
-      const d = draftRef.current; // Back on an unsaved photo throws it away
-      if (d) {
-        d.items.slice(d.index).forEach((i) => URL.revokeObjectURL(i.url));
-        draftRef.current = null;
-        setDraftState(null);
+      const s = window.history.state;
+      if (!s?.pmDetail) {
+        setDetail(null);
+        const d = draftRef.current; // Back on an unsaved photo throws it away
+        if (d) {
+          d.items.slice(d.index).forEach((i) => URL.revokeObjectURL(i.url));
+          draftRef.current = null;
+          setDraftState(null);
+        }
       }
+      if (!s?.pmDetail && !s?.pmDialog) setTab(s?.pmTab ?? "home");
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  function showTab(t: Tab) {
+    if (t === tab) return;
+    const onTabEntry = Boolean(window.history.state?.pmTab);
+    if (t === "home") {
+      if (onTabEntry) window.history.back(); // the popstate handler switches to Home
+      else setTab("home");
+    } else {
+      // Home -> Suppliers adds an entry; Suppliers -> All Bills just replaces it, so one Back always reaches Home.
+      if (onTabEntry) window.history.replaceState({ pmTab: t }, "");
+      else window.history.pushState({ pmTab: t }, "");
+      setTab(t);
+    }
+  }
 
   function openDetail(id: string) {
     window.history.pushState({ pmDetail: true }, "");
@@ -283,7 +311,7 @@ export default function BillsApp() {
   /* ---------- navigation helpers ---------- */
   const goBills = (f: Partial<BillFilter>) => {
     setFilter({ ...EMPTY_FILTER, ...f });
-    setTab("bills");
+    showTab("bills");
   };
 
   const all = bills ?? [];
@@ -374,10 +402,10 @@ export default function BillsApp() {
       <input ref={galleryRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
 
       <nav className="nav" aria-label="Main">
-        <button className={tab === "home" ? "on" : ""} onClick={() => setTab("home")}>
+        <button className={tab === "home" ? "on" : ""} onClick={() => showTab("home")}>
           <HomeIcon size={24} />Home
         </button>
-        <button className={tab === "suppliers" ? "on" : ""} onClick={() => setTab("suppliers")}>
+        <button className={tab === "suppliers" ? "on" : ""} onClick={() => showTab("suppliers")}>
           <StoreIcon size={24} />Suppliers
         </button>
         <button className={tab === "bills" ? "on" : ""} onClick={() => goBills({})}>

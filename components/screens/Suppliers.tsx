@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Bill } from "@/lib/types";
 import { inr } from "@/lib/format";
 import Button from "../Button";
@@ -20,6 +20,26 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
   const [editing, setEditing] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [working, setWorking] = useState(false); // a request from the edit dialog is running
+
+  // The edit dialog is a history entry, so the phone's Back button closes it (instead of leaving the screen).
+  useEffect(() => {
+    const onPop = () => {
+      if (!window.history.state?.pmDialog) setEditing(null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  function openEdit(s: string) {
+    window.history.pushState({ pmDialog: true }, "");
+    setEditing(s);
+    setNewName(s);
+  }
+
+  function closeEdit() {
+    if (window.history.state?.pmDialog) window.history.back(); // the popstate handler closes it
+    else setEditing(null);
+  }
 
   async function add() {
     const name = prompt("Supplier name")?.trim();
@@ -80,10 +100,7 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
                 <button
                   className="edit-btn"
                   aria-label={`Edit ${s}`}
-                  onClick={() => {
-                    setEditing(s);
-                    setNewName(s);
-                  }}
+                  onClick={() => openEdit(s)}
                 >
                   <PencilIcon size={19} />
                 </button>
@@ -94,7 +111,7 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
       )}
 
       {editing && (
-        <div className="backdrop" onClick={() => !working && setEditing(null)}>
+        <div className="backdrop" onClick={() => !working && closeEdit()}>
           <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <h3>Edit supplier</h3>
             <input value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="Supplier name" autoFocus />
@@ -106,7 +123,7 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
                   if (!confirm(`Remove ${editing}? This only works if no bill uses it.`)) return;
                   setWorking(true);
                   try {
-                    if (await onRemove(editing)) setEditing(null);
+                    if (await onRemove(editing)) closeEdit();
                   } finally {
                     setWorking(false);
                   }
@@ -120,7 +137,7 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
                 onClick={async () => {
                   setWorking(true);
                   try {
-                    if (await onRename(editing, newName.trim())) setEditing(null);
+                    if (await onRename(editing, newName.trim())) closeEdit();
                   } finally {
                     setWorking(false);
                   }
@@ -129,7 +146,7 @@ export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, o
                 Save
               </Button>
             </div>
-            <button className="btn ghost block" style={{ marginTop: 10 }} disabled={working} onClick={() => setEditing(null)}>Cancel</button>
+            <button className="btn ghost block" style={{ marginTop: 10 }} disabled={working} onClick={closeEdit}>Cancel</button>
           </div>
         </div>
       )}
