@@ -151,3 +151,9 @@ export const WalletIcon = (p: IconProps) => (
     <path d="M16 15h2" />
   </Svg>
 );
+
+export const ChevronDownIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 9l6 6 6-6" />
+  </Svg>
+);

@@ -1,12 +1,20 @@
 import { query } from "@/lib/db";
 import { requireAuth } from "@/lib/session";
 import { cleanText } from "@/lib/bills";
+import { canonicalSupplier } from "@/lib/suppliers";
 
 export async function GET() {
   const denied = await requireAuth();
   if (denied) return denied;
   try {
-    const rows = await query(`select name from suppliers order by lower(name)`);
+    // Saved suppliers plus any name used on a bill, so nothing can be missing from the list.
+    const rows = await query(
+      `select name from (
+         select name from suppliers
+         union
+         select supplier as name from bills where supplier is not null
+       ) s order by lower(name), name`,
+    );
     return Response.json({ suppliers: rows.map((r) => r.name as string) });
   } catch (e) {
     console.error(e);
@@ -23,8 +31,7 @@ export async function POST(req: Request) {
   if (!name) return Response.json({ error: "Please type a supplier name" }, { status: 400 });
 
   try {
-    await query(`insert into suppliers (name) values ($1) on conflict (name) do nothing`, [name]);
-    return Response.json({ name }, { status: 201 });
+    return Response.json({ name: await canonicalSupplier(name) }, { status: 201 });
   } catch (e) {
     console.error(e);
     return Response.json({ error: "Could not add the supplier" }, { status: 500 });
@@ -42,8 +49,15 @@ export async function PATCH(req: Request) {
   if (!name || !newName) return Response.json({ error: "Please type a supplier name" }, { status: 400 });
 
   try {
+    const clash = await query(`select 1 from suppliers where lower(name) = lower($2) and name <> $1`, [name, newName]);
+    if (clash.length) {
+      return Response.json({ error: "A supplier with that name already exists" }, { status: 409 });
+    }
     const done = await query(`update suppliers set name = $2 where name = $1 returning name`, [name, newName]);
-    if (!done.length) return Response.json({ error: "Supplier not found" }, { status: 404 });
+    if (!done.length) {
+      // The name only existed on bills; save it under its new spelling.
+      await query(`insert into suppliers (name) values ($1) on conflict (name) do nothing`, [newName]);
+    }
     await query(`update bills set supplier = $2 where supplier = $1`, [name, newName]);
     return Response.json({ name: newName });
   } catch (e) {

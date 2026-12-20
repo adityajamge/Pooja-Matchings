@@ -142,8 +142,24 @@ svg { flex: none; }
 .photo { display: block; text-decoration: none; color: var(--mute); text-align: center; font-size: 13px; }
 .photo img { width: 100%; max-height: 380px; object-fit: contain; background: var(--blue-soft); border-radius: 12px; display: block; margin-bottom: 8px; }
 .actions { display: grid; gap: 10px; margin-bottom: 12px; }
+.draft-photo img { width: 100%; max-height: 260px; object-fit: contain; background: var(--blue-soft); border-radius: 12px; display: block; margin-bottom: 8px; }
+.draft-photo .muted { text-align: center; font-size: 13px; }
 .saved-note { background: var(--ok-bg); color: var(--ok); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; font-weight: 600; }
 .notes-box { background: var(--bg); border-radius: 12px; padding: 12px; }
+
+/* supplier search + dropdown */
+.combo { position: relative; }
+.combo-field { position: relative; }
+.combo-field input { padding-right: 46px; }
+.combo-chev { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; background: none; color: var(--mute); display: grid; place-items: center; border-radius: 10px; }
+.combo-chev .flip { transform: rotate(180deg); }
+.combo-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18); max-height: 260px; overflow-y: auto; }
+.combo-opt { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 10px; cursor: pointer; font-size: 16px; }
+.combo-opt.active { background: var(--blue-soft); }
+.combo-opt .combo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combo-opt svg { color: var(--blue); }
+.combo-opt.muted-opt { color: var(--mute); }
+.combo-empty { padding: 14px 12px; color: var(--mute); font-size: 14px; }
 
 /* edit form */
 .form label { display: block; font-size: 13px; color: var(--mute); margin: 14px 0 6px; font-weight: 600; }

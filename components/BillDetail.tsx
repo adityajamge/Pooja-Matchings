@@ -1,16 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Bill, BillPatch, BillStatus } from "@/lib/types";
 import { fmtDate, inr, localToday } from "@/lib/format";
 import { StatusBadge } from "./BillRow";
+import SupplierSelect from "./SupplierSelect";
 import {
   CheckIcon,
   ChevronLeftIcon,
   ClockIcon,
   NoteIcon,
   PencilIcon,
-  PlusIcon,
   StoreIcon,
   TrashIcon,
   WalletIcon,
@@ -18,17 +18,17 @@ import {
 
 type Props = {
   bill: Bill;
-  isNew: boolean;
   suppliers: string[];
   onBack: () => void;
   onSave: (patch: BillPatch) => void;
   onToggle: () => void;
   onDelete: () => void;
-  onAddSupplier: (name: string) => Promise<boolean>;
+  onAddSupplier: (name: string) => Promise<string | null>;
+  onRefreshSuppliers: () => void;
 };
 
-export default function BillDetail({ bill, isNew, suppliers, onBack, onSave, onToggle, onDelete, onAddSupplier }: Props) {
-  const [editing, setEditing] = useState(isNew);
+export default function BillDetail({ bill, suppliers, onBack, onSave, onToggle, onDelete, onAddSupplier, onRefreshSuppliers }: Props) {
+  const [editing, setEditing] = useState(false);
 
   function remove() {
     if (confirm("Delete this bill and its photo? This cannot be undone.")) onDelete();
@@ -41,33 +41,29 @@ export default function BillDetail({ bill, isNew, suppliers, onBack, onSave, onT
           <button className="icon-btn plain" onClick={onBack} aria-label="Back">
             <ChevronLeftIcon size={26} />
           </button>
-          <h1>{isNew ? "New Bill" : editing ? "Edit Bill" : "Bill Details"}</h1>
+          <h1>{editing ? "Edit Bill" : "Bill Details"}</h1>
           {!editing && (
             <button className="icon-btn plain" onClick={() => setEditing(true)} aria-label="Edit bill">
               <PencilIcon size={22} />
             </button>
           )}
-          {!isNew && (
-            <button className="icon-btn plain" onClick={remove} aria-label="Delete bill">
-              <TrashIcon size={22} />
-            </button>
-          )}
+          <button className="icon-btn plain" onClick={remove} aria-label="Delete bill">
+            <TrashIcon size={22} />
+          </button>
         </header>
 
         <div className="pad">
           {editing ? (
             <EditForm
               bill={bill}
-              isNew={isNew}
+              pull
               suppliers={suppliers}
               onAddSupplier={onAddSupplier}
-              onCancel={() => (isNew ? onBack() : setEditing(false))}
+              onRefreshSuppliers={onRefreshSuppliers}
+              onCancel={() => setEditing(false)}
               onSave={(patch) => {
-                if (isNew) onSave(patch);
-                else {
-                  setEditing(false);
-                  if (Object.keys(patch).length) onSave(patch);
-                }
+                setEditing(false);
+                if (Object.keys(patch).length) onSave(patch);
               }}
             />
           ) : (
@@ -124,36 +120,38 @@ export default function BillDetail({ bill, isNew, suppliers, onBack, onSave, onT
   );
 }
 
-function EditForm({
+export function EditForm({
   bill,
-  isNew,
+  pull = false,
+  saveLabel = "Save",
+  cancelLabel = "Cancel",
   suppliers,
   onAddSupplier,
+  onRefreshSuppliers,
   onCancel,
   onSave,
 }: {
   bill: Bill;
-  isNew: boolean;
+  pull?: boolean;
+  saveLabel?: string;
+  cancelLabel?: string;
   suppliers: string[];
-  onAddSupplier: (name: string) => Promise<boolean>;
+  onAddSupplier: (name: string) => Promise<string | null>;
+  onRefreshSuppliers: () => void;
   onCancel: () => void;
   onSave: (patch: BillPatch) => void;
 }) {
   const [status, setStatus] = useState<BillStatus>(bill.status);
   const [supplier, setSupplier] = useState(bill.supplier ?? "");
-  const [typed, setTyped] = useState(""); // a new supplier name being typed
   const [amount, setAmount] = useState(bill.amount === null ? "" : String(bill.amount));
   const [billDate, setBillDate] = useState(bill.billDate);
   const [invoiceNo, setInvoiceNo] = useState(bill.invoiceNo ?? "");
   const [note, setNote] = useState(bill.note ?? "");
 
-  async function addTyped() {
-    const name = typed.trim();
-    if (name && (await onAddSupplier(name))) {
-      setSupplier(name);
-      setTyped("");
-    }
-  }
+  // Always show the current list from the database when the form opens.
+  useEffect(() => {
+    onRefreshSuppliers();
+  }, [onRefreshSuppliers]);
 
   function save() {
     const amt = amount.trim() === "" ? null : Number(amount.replace(/,/g, ""));
@@ -176,12 +174,7 @@ function EditForm({
 
   return (
     <>
-      {isNew && (
-        <div className="saved-note card pull" style={{ marginBottom: 12 }}>
-          Photo saved as an unpaid bill. Everything below is optional, you can fill it in later.
-        </div>
-      )}
-      <section className={"card form" + (isNew ? "" : " pull")}>
+      <section className={"card form" + (pull ? " pull" : "")}>
         <label>Status</label>
         <div className="seg">
           <button className={status === "unpaid" ? "on unpaid" : ""} onClick={() => setStatus("unpaid")}><ClockIcon size={18} />Unpaid</button>
@@ -189,33 +182,7 @@ function EditForm({
         </div>
 
         <label>Supplier</label>
-        {suppliers.length > 0 && (
-          <div className="chips">
-            {suppliers.map((s) => (
-              <button key={s} className={"chip" + (supplier === s ? " on" : "")} onClick={() => setSupplier(supplier === s ? "" : s)}>
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="add-sup tight">
-          <input
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addTyped();
-              }
-            }}
-            placeholder={suppliers.length ? "New supplier name" : "Type the supplier name"}
-            aria-label="New supplier name"
-          />
-          <button className="btn" onClick={addTyped} disabled={!typed.trim()}>
-            <PlusIcon size={18} />Add
-          </button>
-        </div>
-        {supplier && !suppliers.includes(supplier) && <div className="muted">Selected: {supplier}</div>}
+        <SupplierSelect suppliers={suppliers} value={supplier} onChange={setSupplier} onCreate={onAddSupplier} />
 
         <div className="two">
           <div>
@@ -234,8 +201,8 @@ function EditForm({
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
 
         <div className="form-foot">
-          <button className="btn ghost" onClick={onCancel}>{isNew ? "Skip" : "Cancel"}</button>
-          <button className="btn" onClick={save}>{isNew ? "Done" : "Save"}</button>
+          <button className="btn ghost" onClick={onCancel}>{cancelLabel}</button>
+          <button className="btn" onClick={save}>{saveLabel}</button>
         </div>
       </section>
     </>

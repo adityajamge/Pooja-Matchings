@@ -3,48 +3,56 @@
 import { useState } from "react";
 import type { Bill } from "@/lib/types";
 import { inr } from "@/lib/format";
-import { PencilIcon, PlusIcon, StoreIcon } from "../icons";
+import { PencilIcon, PlusIcon, SearchIcon, StoreIcon } from "../icons";
 
 type Props = {
   bills: Bill[];
   suppliers: string[];
   onPick: (name: string) => void;
-  onAdd: (name: string) => Promise<boolean>;
+  onAdd: (name: string) => Promise<string | null>;
   onRename: (name: string, newName: string) => Promise<boolean>;
   onRemove: (name: string) => Promise<boolean>;
 };
 
 export default function Suppliers({ bills, suppliers, onPick, onAdd, onRename, onRemove }: Props) {
-  const [name, setName] = useState("");
+  const [q, setQ] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
 
   async function add() {
-    if (await onAdd(name)) setName("");
+    const name = prompt("Supplier name")?.trim();
+    if (!name) return; // cancelled or left empty
+    if (await onAdd(name)) setQ(""); // clear the search so the new supplier is visible
   }
+
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? suppliers.filter((s) => s.toLowerCase().includes(needle)) : suppliers;
 
   return (
     <div className="pad flow">
-      <form
-        className="add-sup"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New supplier name" aria-label="New supplier name" />
-        <button className="btn" disabled={!name.trim()}><PlusIcon size={18} />Add</button>
-      </form>
+      <div className="add-sup">
+        <label className="search">
+          <SearchIcon size={20} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search suppliers" aria-label="Search suppliers" />
+        </label>
+        <button className="btn" onClick={add}><PlusIcon size={18} />Add</button>
+      </div>
 
       {suppliers.length === 0 ? (
         <div className="empty">
           <div className="ring"><StoreIcon size={30} /></div>
           <b>No suppliers yet</b>
-          Add a supplier above, or type one when you open a bill. It will appear here for next time.
+          Tap Add to create a supplier, or pick one when you save a bill. It will appear here for next time.
+        </div>
+      ) : shown.length === 0 ? (
+        <div className="empty">
+          <div className="ring"><SearchIcon size={30} /></div>
+          <b>No supplier matches &ldquo;{q.trim()}&rdquo;</b>
+          Check the spelling, or tap Add to create it.
         </div>
       ) : (
         <div className="list">
-          {suppliers.map((s) => {
+          {shown.map((s) => {
             const mine = bills.filter((b) => b.supplier === s);
             const open = mine.filter((b) => b.status === "unpaid");
             const owe = open.reduce((t, b) => t + (b.amount ?? 0), 0);

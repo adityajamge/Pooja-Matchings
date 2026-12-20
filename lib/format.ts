@@ -21,3 +21,8 @@ export function fmtDate(iso: string | null): string {
     year: "numeric",
   });
 }
+
+/** A to Z, ignoring capital letters, so the list always reads in the same order. */
+export function sortSuppliers(names: string[]): string[] {
+  return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }) || a.localeCompare(b));
+}

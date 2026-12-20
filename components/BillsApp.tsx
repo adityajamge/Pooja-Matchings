@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Bill, BillPatch } from "@/lib/types";
-import { inr, localToday } from "@/lib/format";
+import { inr, localToday, sortSuppliers } from "@/lib/format";
 import { EMPTY_FILTER, type BillFilter } from "@/lib/filter";
 import { compressImage, uploadImage } from "@/lib/client-upload";
 import BillDetail from "./BillDetail";
+import NewBill from "./NewBill";
 import Home from "./screens/Home";
 import AllBills from "./screens/AllBills";
 import Suppliers from "./screens/Suppliers";
 import { BillsIcon, CameraIcon, HomeIcon, ImageIcon, LogoutIcon, StoreIcon } from "./icons";
 
 type Tab = "home" | "suppliers" | "bills";
+type Draft = { items: { file: File; url: string }[]; index: number };
 type Toast = { msg: string; undo?: () => void };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -40,7 +42,10 @@ export default function BillsApp() {
   const [bills, setBills] = useState<Bill[] | null>(null);
   const [suppliers, setSuppliers] = useState<string[]>([]);
   const [filter, setFilter] = useState<BillFilter>(EMPTY_FILTER);
-  const [detail, setDetail] = useState<{ id: string; isNew: boolean } | null>(null);
+  const [detail, setDetail] = useState<{ id: string } | null>(null);
+  // Photos that were taken but not saved yet. They stay on this device until Save is pressed.
+  const [draft, setDraftState] = useState<Draft | null>(null);
+  const draftRef = useRef<Draft | null>(null);
   const [busy, setBusy] = useState("");
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -59,7 +64,7 @@ export default function BillsApp() {
         ]);
         if (!alive) return;
         setBills(b.bills);
-        setSuppliers(s.suppliers);
+        setSuppliers(sortSuppliers(s.suppliers));
       } catch (e) {
         if (alive) setLoadError((e as Error).message);
       }
@@ -77,14 +82,22 @@ export default function BillsApp() {
 
   /* ---------- the phone's Back button closes the bill screen instead of leaving the app ---------- */
   useEffect(() => {
-    const onPop = () => setDetail(null);
+    const onPop = () => {
+      setDetail(null);
+      const d = draftRef.current; // Back on an unsaved photo throws it away
+      if (d) {
+        d.items.slice(d.index).forEach((i) => URL.revokeObjectURL(i.url));
+        draftRef.current = null;
+        setDraftState(null);
+      }
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  function openDetail(id: string, isNew = false) {
+  function openDetail(id: string) {
     window.history.pushState({ pmDetail: true }, "");
-    setDetail({ id, isNew });
+    setDetail({ id });
   }
   function closeDetail() {
     if (window.history.state?.pmDetail) window.history.back();
@@ -93,7 +106,7 @@ export default function BillsApp() {
 
   /* ---------- bills ---------- */
   const replaceBill = (b: Bill) => setBills((cur) => cur && cur.map((x) => (x.id === b.id ? b : x)));
-  const sortNames = (names: string[]) => [...names].sort((a, c) => a.localeCompare(c));
+  const sortNames = sortSuppliers;
 
   async function patchBill(id: string, patch: BillPatch) {
     const before = bills?.find((b) => b.id === id);
@@ -129,29 +142,61 @@ export default function BillsApp() {
     });
   }
 
-  async function addFiles(files: File[], openAfter: boolean) {
-    const created: Bill[] = [];
+  /* ---------- adding bills: photo -> details -> Save (nothing is uploaded before Save) ---------- */
+  function setDraft(d: Draft | null) {
+    draftRef.current = d;
+    setDraftState(d);
+  }
+
+  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = ""; // allow choosing the same photo again
+    if (!files.length) return;
+    window.history.pushState({ pmDetail: true }, "");
+    setDraft({ items: files.map((file) => ({ file, url: URL.createObjectURL(file) })), index: 0 });
+  }
+
+  /** Done with the photo on screen (saved or skipped): show the next one, or leave. */
+  function nextDraft() {
+    const d = draftRef.current;
+    if (!d) return;
+    URL.revokeObjectURL(d.items[d.index].url);
+    if (d.index + 1 < d.items.length) setDraft({ ...d, index: d.index + 1 });
+    else leaveDraft();
+  }
+
+  function cancelDraft() {
+    const d = draftRef.current;
+    if (!d) return;
+    d.items.slice(d.index).forEach((i) => URL.revokeObjectURL(i.url));
+    leaveDraft();
+  }
+
+  function leaveDraft() {
+    setDraft(null);
+    if (window.history.state?.pmDetail) window.history.back();
+  }
+
+  async function saveDraft(patch: BillPatch) {
+    const d = draftRef.current;
+    if (!d) return;
+    setBusy("Saving bill");
     try {
-      for (let i = 0; i < files.length; i++) {
-        setBusy(files.length > 1 ? `Saving photo ${i + 1} of ${files.length}` : "Saving photo");
-        const imageId = await uploadImage(await compressImage(files[i]));
-        const { bill } = await api<{ bill: Bill }>("/api/bills", json("POST", { imageId, billDate: localToday() }));
-        created.push(bill);
-        setBills((cur) => (cur ? [bill, ...cur] : [bill]));
+      const imageId = await uploadImage(await compressImage(d.items[d.index].file));
+      const { bill } = await api<{ bill: Bill }>("/api/bills", json("POST", { imageId, billDate: localToday(), ...patch }));
+      setBills((cur) => [bill, ...(cur ?? [])].sort((x, y) => y.billDate.localeCompare(x.billDate) || y.createdAt.localeCompare(x.createdAt)));
+      if (bill.supplier) {
+        const name = bill.supplier;
+        setSuppliers((cur) => (cur.includes(name) ? cur : sortNames([...cur, name])));
       }
-      if (openAfter && created[0]) openDetail(created[0].id, true);
-      else if (created.length) setToast({ msg: `${created.length} bills saved as unpaid` });
+      setToast({ msg: "Bill saved" });
+      nextDraft();
     } catch (e) {
-      setToast({ msg: `${created.length ? created.length + " saved, then " : ""}failed: ${(e as Error).message}` });
+      // The form stays open with everything typed, so they can just press Save again.
+      setToast({ msg: "Not saved: " + (e as Error).message });
     } finally {
       setBusy("");
     }
-  }
-
-  function onPick(e: React.ChangeEvent<HTMLInputElement>, openAfter: boolean) {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = ""; // allow choosing the same photo again
-    if (files.length) addFiles(files, openAfter);
   }
 
   async function deleteBill(id: string) {
@@ -171,18 +216,29 @@ export default function BillsApp() {
   }
 
   /* ---------- suppliers ---------- */
-  async function addSupplier(name: string): Promise<boolean> {
+  async function addSupplier(name: string): Promise<string | null> {
     const clean = name.trim();
-    if (!clean) return false;
+    if (!clean) return null;
     try {
-      await api("/api/suppliers", json("POST", { name: clean }));
-      setSuppliers((cur) => (cur.includes(clean) ? cur : sortNames([...cur, clean])));
-      return true;
+      // The server returns the saved spelling (an existing supplier if only the capitals differ).
+      const { name: saved } = await api<{ name: string }>("/api/suppliers", json("POST", { name: clean }));
+      setSuppliers((cur) => (cur.includes(saved) ? cur : sortNames([...cur, saved])));
+      return saved;
     } catch (e) {
       setToast({ msg: (e as Error).message });
-      return false;
+      return null;
     }
   }
+
+  // Re-read the supplier list from the database (other phones may have added suppliers).
+  const refreshSuppliers = useCallback(async () => {
+    try {
+      const { suppliers: fresh } = await api<{ suppliers: string[] }>("/api/suppliers");
+      setSuppliers(sortSuppliers(fresh));
+    } catch {
+      // keep the list we already have
+    }
+  }, []);
 
   async function renameSupplier(name: string, newName: string): Promise<boolean> {
     try {
@@ -302,8 +358,8 @@ export default function BillsApp() {
           </button>
         </div>
       )}
-      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPick(e, true)} />
-      <input ref={galleryRef} type="file" accept="image/*" multiple hidden onChange={(e) => onPick(e, false)} />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={onPick} />
+      <input ref={galleryRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
 
       <nav className="nav" aria-label="Main">
         <button className={tab === "home" ? "on" : ""} onClick={() => setTab("home")}>
@@ -327,16 +383,30 @@ export default function BillsApp() {
         <BillDetail
           key={detailBill.id}
           bill={detailBill}
-          isNew={detail.isNew}
           suppliers={suppliers}
           onBack={closeDetail}
           onToggle={() => toggleStatus(detailBill)}
           onAddSupplier={addSupplier}
+          onRefreshSuppliers={refreshSuppliers}
           onSave={(patch) => {
             if (Object.keys(patch).length) patchBill(detailBill.id, patch);
-            if (detail.isNew) closeDetail();
           }}
           onDelete={() => deleteBill(detailBill.id)}
+        />
+      )}
+
+      {draft && (
+        <NewBill
+          key={draft.index}
+          photoUrl={draft.items[draft.index].url}
+          position={draft.index + 1}
+          total={draft.items.length}
+          suppliers={suppliers}
+          onAddSupplier={addSupplier}
+          onRefreshSuppliers={refreshSuppliers}
+          onSave={saveDraft}
+          onSkip={nextDraft}
+          onBack={cancelDraft}
         />
       )}
 

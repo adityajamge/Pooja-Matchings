@@ -1,6 +1,7 @@
 import { query } from "@/lib/db";
 import { requireAuth } from "@/lib/session";
 import { deleteImage } from "@/lib/cloudinary";
+import { canonicalSupplier } from "@/lib/suppliers";
 import { BILL_COLUMNS, cleanText, isDate, isUuid, todayIST, toBill } from "@/lib/bills";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -21,7 +22,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     sets.push(`${column} = $${values.length}`);
   };
 
-  if ("supplier" in b) add("supplier", cleanText(b.supplier, 100));
+  const supplierSent = "supplier" in b;
   if ("invoiceNo" in b) add("invoice_no", cleanText(b.invoiceNo, 60));
   if ("note" in b) add("note", cleanText(b.note, 500));
   if ("amount" in b) {
@@ -41,13 +42,13 @@ export async function PATCH(req: Request, { params }: Ctx) {
     add("status", b.status);
     add("paid_on", b.status === "paid" ? (isDate(b.paidOn) ? b.paidOn : todayIST()) : null);
   }
-  if (!sets.length) return Response.json({ error: "Nothing to change" }, { status: 400 });
+  if (!sets.length && !supplierSent) return Response.json({ error: "Nothing to change" }, { status: 400 });
 
   try {
-    // A supplier typed on a bill becomes a saved supplier, so it shows up as a one-tap choice next time.
-    const supplier = "supplier" in b ? cleanText(b.supplier, 100) : null;
-    if (supplier) {
-      await query(`insert into suppliers (name) values ($1) on conflict (name) do nothing`, [supplier]);
+    if (supplierSent) {
+      // A supplier typed on a bill becomes a saved supplier (reusing the existing spelling if there is one).
+      const name = cleanText(b.supplier, 100);
+      add("supplier", name ? await canonicalSupplier(name) : null);
     }
     values.push(id);
     const rows = await query(
